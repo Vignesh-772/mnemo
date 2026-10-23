@@ -3,6 +3,7 @@ package `in`.vickyapp.mnemo.ui.onboarding
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.backup.RestoreSource
 import `in`.vickyapp.mnemo.data.settings.AppSettings
+import `in`.vickyapp.mnemo.ui.backup.RestoreFlowScreen
 import `in`.vickyapp.mnemo.ui.components.TimePickerDialog
 import `in`.vickyapp.mnemo.ui.components.rememberClockFormatter
 import kotlinx.coroutines.launch
@@ -71,6 +74,7 @@ fun OnboardingScreen(onFinish: (reminderTime: LocalTime?) -> Unit) {
     var reminderOn by rememberSaveable { mutableStateOf(false) }
     var reminderDenied by rememberSaveable { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
+    var restoring by rememberSaveable { mutableStateOf(false) }
     val reminderTime = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -89,6 +93,13 @@ fun OnboardingScreen(onFinish: (reminderTime: LocalTime?) -> Unit) {
     }
 
     fun finish() = onFinish(reminderTime.takeIf { reminderOn })
+
+    // Spec M6: a person with an encrypted backup can bring the diary back instead of starting empty.
+    if (restoring) {
+        BackHandler { restoring = false }
+        RestoreFlowScreen(source = RestoreSource.Drive, onClose = { restoring = false }, onFinished = { onFinish(null) })
+        return
+    }
     val isLast = pager.currentPage == PAGE_COUNT - 1
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -123,6 +134,10 @@ fun OnboardingScreen(onFinish: (reminderTime: LocalTime?) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                    if (page == 0) {
+                        Spacer(Modifier.height(24.dp))
+                        TextButton(onClick = { restoring = true }) { Text(stringResource(R.string.onboarding_restore)) }
+                    }
                     if (page == REMINDER_PAGE) {
                         Spacer(Modifier.height(24.dp))
                         OutlinedButton(onClick = { pickingTime = true }) {

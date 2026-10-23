@@ -1,7 +1,13 @@
 package `in`.vickyapp.mnemo.ui.detail
 
 import androidx.compose.foundation.layout.Arrangement
+import `in`.vickyapp.mnemo.ui.backup.text
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -64,6 +70,9 @@ fun DetailScreen(
     onEdit: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val canDownload by viewModel.canDownloadAudio.collectAsStateWithLifecycle()
+    val audioVersion by viewModel.audioVersion.collectAsStateWithLifecycle()
+    val downloads by viewModel.downloads.collectAsStateWithLifecycle()
     val entry = state.entry
     val context = LocalContext.current
     val locale = rememberLocale()
@@ -144,12 +153,16 @@ fun DetailScreen(
                 SelectionContainer { Text(entry.body, style = MaterialTheme.typography.bodyLarge) }
             }
             entry.audio.forEach { clip ->
-                val player = remember(clip.id) { ClipPlayer(viewModel.audioFile(clip.fileName), clip.durationMs).also { players[clip.id] = it } }
-                DisposableEffect(clip.id) { onDispose { player.release(); players.remove(clip.id) } }
+                // Made again when a download lands, so a recording that was missing starts to play.
+                val player = remember(clip.id, audioVersion) { ClipPlayer(viewModel.audioFile(clip.fileName), clip.durationMs).also { players[clip.id] = it } }
+                DisposableEffect(clip.id, audioVersion) { onDispose { player.release(); players.remove(clip.id) } }
                 AudioPlayerCard(
                     clip = clip,
                     player = player,
                     onPlay = { players.forEach { (id, other) -> if (id != clip.id) other.pause() } },
+                    canDownload = canDownload,
+                    download = downloads[clip.id],
+                    onDownload = { viewModel.downloadClip(clip) },
                 )
             }
             if (entry.tags.isNotEmpty()) {
@@ -172,7 +185,14 @@ fun DetailScreen(
 }
 
 @Composable
-private fun AudioPlayerCard(clip: AudioClip, player: ClipPlayer, onPlay: () -> Unit) {
+private fun AudioPlayerCard(
+    clip: AudioClip,
+    player: ClipPlayer,
+    onPlay: () -> Unit,
+    canDownload: Boolean,
+    download: ClipDownload?,
+    onDownload: () -> Unit,
+) {
     LaunchedEffect(player.playing) {
         while (player.playing) {
             player.refresh()
@@ -181,12 +201,25 @@ private fun AudioPlayerCard(clip: AudioClip, player: ClipPlayer, onPlay: () -> U
     }
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         if (player.failed) {
-            Text(
-                stringResource(R.string.audio_unavailable),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(16.dp),
-            )
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(if (canDownload) R.string.audio_not_here else R.string.audio_unavailable),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (canDownload) {
+                    val busy = download == ClipDownload.Busy
+                    OutlinedButton(onClick = onDownload, enabled = !busy) {
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(painterResource(R.drawable.ic_cloud_download), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(if (busy) R.string.audio_downloading else R.string.audio_download))
+                    }
+                    (download as? ClipDownload.Failed)?.let {
+                        Text(it.error.text(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
             return@OutlinedCard
         }
         Row(

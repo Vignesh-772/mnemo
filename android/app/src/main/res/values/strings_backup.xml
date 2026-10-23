@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Settings → Backup (spec M6) -->
+    <string name="settings_drive_backup_hint">Encrypted, in your Google Drive</string>
+    <string name="backup_title">Backup</string>
+    <string name="backup_section_encryption">Encryption</string>
+    <string name="backup_protected_password">Protected by your password</string>
+    <string name="backup_protected_key">Protected by your 64-digit key</string>
+    <string name="backup_change_secret">Change password or key</string>
+    <string name="backup_set_password">Set a backup password</string>
+    <string name="backup_encryption_footer">Your diary is encrypted on this phone before it leaves it. Only your password or key opens a backup: not Google, and not Mnemo. If you lose it, the backup can\'t be recovered.</string>
+
+    <string name="backup_section_drive">Google Drive</string>
+    <string name="backup_connected">Connected</string>
+    <string name="backup_connected_unknown_account">Google account</string>
+    <string name="backup_disconnect">Disconnect</string>
+    <string name="backup_connect">Connect Google Drive</string>
+    <string name="backup_connecting">Connecting…</string>
+    <string name="backup_drive_footer">The backup sits in a hidden app folder in your Drive. Mnemo can\'t see anything else there.</string>
+
+    <string name="backup_section_automatic">Automatic backup</string>
+    <string name="backup_frequency_label">Back up</string>
+    <string name="backup_frequency_daily">Daily</string>
+    <string name="backup_frequency_weekly">Weekly</string>
+    <string name="backup_frequency_off">Off</string>
+    <string name="backup_wifi_only">Wi-Fi only</string>
+    <string name="backup_include_audio">Include voice recordings</string>
+
+    <string name="backup_section_backup">Back up</string>
+    <string name="backup_now">Back up now</string>
+    <string name="backup_last">Last backup</string>
+    <string name="backup_never">Never</string>
+    <string name="backup_last_value">%1$s · %2$s</string>
+    <string name="backup_working_backing_up">Backing up…</string>
+    <string name="backup_working_restoring">Restoring…</string>
+    <string name="backup_working_exporting">Exporting…</string>
+    <string name="backup_footer_no_key">Set a backup password first.</string>
+    <string name="backup_footer_not_connected">Connect Google Drive to back up.</string>
+    <string name="backup_foreign_restore">Restore that backup instead</string>
+    <string name="backup_foreign_replace">Replace it with this phone\'s backup</string>
+    <string name="backup_replace_title">Replace the backup in Google Drive?</string>
+    <string name="backup_replace_body">The backup from the other phone will be deleted and this phone\'s backup put in its place.</string>
+    <string name="backup_replace_confirm">Replace it</string>
+    <string name="backup_restore">Restore from Google Drive</string>
+    <string name="backup_restore_footer">Brings your entries back from a backup. What is already on this phone is kept, and the newer copy of an entry wins.</string>
+
+    <!-- The password or key sheet -->
+    <string name="secret_title">Backup secret</string>
+    <string name="secret_protect_with">Protect the backup with</string>
+    <string name="secret_kind_password">Password</string>
+    <string name="secret_kind_key">64-digit key</string>
+    <string name="secret_password">Password</string>
+    <string name="secret_password_again">Type it again</string>
+    <string name="secret_password_footer" tools:ignore="PluralsCandidate">At least %1$d characters. Mnemo can\'t reset it and can\'t open your backup without it, so choose one you will remember.</string>
+    <string name="secret_key_header">Your key</string>
+    <string name="secret_key_description">Your key: %1$s</string>
+    <string name="secret_key_copy">Copy key</string>
+    <string name="secret_key_copied">Key copied</string>
+    <string name="secret_key_again">Type the key again</string>
+    <string name="secret_key_footer">Write these 64 digits down and keep them somewhere safe. Mnemo doesn\'t keep them: without the key, a backup can\'t be opened.</string>
+    <string name="secret_key_mismatch">That isn\'t the key shown above.</string>
+    <string name="secret_save">Save new secret</string>
+    <string name="secret_turn_on">Turn on encrypted backup</string>
+    <string name="secret_show_password">Show password</string>
+    <string name="secret_hide_password">Hide password</string>
+
+    <!-- Restore (onboarding page 1 and Settings) -->
+    <string name="onboarding_restore">Restore from Google Drive</string>
+    <string name="restore_title_start">Restore your diary</string>
+    <string name="restore_title_password">Enter your password</string>
+    <string name="restore_title_key">Enter your key</string>
+    <string name="restore_title_done">Your diary is back</string>
+    <string name="restore_message_start">Sign in with the Google account you backed up to. You\'ll need the password or key you set.</string>
+    <string name="restore_message_folder">Reads the backup files in this app\'s debug folder.</string>
+    <string name="restore_message_password">The password you set when you turned on backup.</string>
+    <string name="restore_message_key">Type the 64-digit key you wrote down.</string>
+    <string name="restore_done_nothing">Everything in the backup was already here.</string>
+    <plurals name="restore_done_count">
+        <item quantity="one">Restored %d entry. Voice notes download when you open them.</item>
+        <item quantity="other">Restored %d entries. Voice notes download when you open them.</item>
+    </plurals>
+    <string name="restore_continue_google">Continue with Google</string>
+    <string name="restore_read_backup">Read the backup</string>
+    <string name="restore_action">Restore</string>
+    <string name="restore_done_button">Done</string>
+    <string name="restore_field_password">Backup password</string>
+    <string name="restore_field_key">64-digit key</string>
+
+    <!-- Failures. They name the problem and never include a key, a password or diary text. -->
+    <string name="backup_error_not_configured">Set a backup password first.</string>
+    <string name="backup_error_not_signed_in">Connect Google Drive first.</string>
+    <string name="backup_error_drive_access">Mnemo needs permission to keep its backup in your Google Drive. Connect again and allow it.</string>
+    <string name="backup_error_password_too_short" tools:ignore="PluralsCandidate">Use at least %1$d characters.</string>
+    <string name="backup_error_passwords_differ">The two passwords don\'t match.</string>
+    <string name="backup_error_invalid_key">That isn\'t a 64-digit key. Check it and try again.</string>
+    <string name="backup_error_wrong_secret">That password or key doesn\'t open this backup.</string>
+    <string name="backup_error_no_backup">There is no Mnemo backup in this Google account.</string>
+    <string name="backup_error_unsupported_version">This backup was made by a newer version of Mnemo. Update the app and try again.</string>
+    <string name="backup_error_corrupt">This backup can\'t be read. It may be damaged.</string>
+    <string name="backup_error_checksum">The backup didn\'t download correctly. Try again.</string>
+    <string name="backup_error_foreign">A backup from another phone is already in this Google account.</string>
+    <string name="backup_error_wifi">Connect to Wi-Fi, or turn off “Wi-Fi only”.</string>
+    <string name="backup_error_network">Couldn\'t reach Google Drive. Check your connection and try again.</string>
+    <string name="backup_error_drive">Google Drive refused the request (%1$d).</string>
+    <string name="backup_error_cancelled">Cancelled.</string>
+    <string name="backup_error_crypto">Encryption failed on this device.</string>
+
+    <!-- A recording that came with a restore and has not been downloaded yet -->
+    <string name="audio_not_here">This recording isn\'t on this phone yet.</string>
+    <string name="audio_download">Download recording</string>
+    <string name="audio_downloading">Downloading…</string>
+</resources>

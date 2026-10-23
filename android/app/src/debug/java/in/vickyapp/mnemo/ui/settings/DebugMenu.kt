@@ -35,7 +35,19 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import `in`.vickyapp.mnemo.AppContainer
+import `in`.vickyapp.mnemo.backup.BackupCrypto
+import `in`.vickyapp.mnemo.backup.BackupError
+import `in`.vickyapp.mnemo.backup.BackupFiles
+import `in`.vickyapp.mnemo.backup.RestoreSource
+import `in`.vickyapp.mnemo.ui.backup.RestoreFlowScreen
+import java.io.File
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import `in`.vickyapp.mnemo.BuildConfig
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.SettingKeys
@@ -67,6 +79,7 @@ fun LazyListScope.debugSection(container: AppContainer, settings: AppSettings) {
     }
     item { RemoteConfigOverrides(container, settings) }
     item { ProOverrides(container, settings) }
+    item { BackupDebug(container) }
     item { DebugActions(container, settings) }
 }
 
@@ -312,4 +325,83 @@ private suspend fun pendingReport(container: AppContainer, settings: AppSettings
         appendLine()
         append("Currently showing: $showing")
     }
+}
+
+/**
+ * M6: the backup's pipeline without Google. "Export" writes the same files Drive would hold into an app folder,
+ * "Import" restores from that folder through the same screens, and "Delete all entries" makes the round trip visible.
+ * Debug builds only (this file lives in the debug source set).
+ */
+@Composable
+private fun BackupDebug(container: AppContainer) {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Backup", style = MaterialTheme.typography.titleSmall)
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    status = try {
+                        container.backup.debugExport()
+                        "Exported to the debug folder (header ${File(container.backup.debugFolder, BackupFiles.HEADER).length()} bytes)."
+                    } catch (e: BackupError) {
+                        "Export failed: ${e::class.simpleName}. Set a backup password first."
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Export backup to file") }
+        OutlinedButton(onClick = { importing = true }, modifier = Modifier.fillMaxWidth()) { Text("Import backup from file") }
+        OutlinedButton(
+            onClick = {
+                scope.launch(Dispatchers.IO) {
+                    val all = container.entries.all()
+                    all.forEach { container.entries.delete(it.id) }
+                    status = "Deleted ${all.size} entries."
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Delete all entries") }
+        OutlinedButton(
+            onClick = {
+                scope.launch(Dispatchers.Default) {
+                    val salt = ByteArray(16) { (it * 7).toByte() }
+                    val password = "Ninaivu-நினைவு-✓ 2026"
+                    val platform = BackupCrypto.deriveKey(password, salt, 1000)
+                    val reference = referencePbkdf2(password.toByteArray(Charsets.UTF_8), salt, 1000)
+                    status = "PBKDF2 on this device matches the reference over UTF-8: ${platform.contentEquals(reference)}"
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Backup crypto self-test") }
+        status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    }
+
+    if (importing) {
+        Dialog(onDismissRequest = { importing = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(Modifier.fillMaxSize()) {
+                RestoreFlowScreen(
+                    source = RestoreSource.Folder(container.backup.debugFolder),
+                    onClose = { importing = false },
+                    onFinished = { importing = false },
+                )
+            }
+        }
+    }
+}
+
+/** PBKDF2-HMAC-SHA256 spelled out with a plain HMAC, to check what this device's SecretKeyFactory does with non-ASCII passwords. */
+private fun referencePbkdf2(password: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
+    val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(password, "HmacSHA256")) }
+    mac.update(salt)
+    mac.update(byteArrayOf(0, 0, 0, 1))
+    var u = mac.doFinal()
+    val t = u.copyOf()
+    repeat(iterations - 1) {
+        u = mac.doFinal(u)
+        for (i in t.indices) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
+    }
+    return t
 }

@@ -107,6 +107,7 @@ fun SettingsScreen(
     onOpenFonts: () -> Unit,
     onOpenWallpapers: () -> Unit,
     onOpenSounds: () -> Unit,
+    onOpenBackup: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
@@ -349,10 +350,9 @@ fun SettingsScreen(
             item {
                 ClickRow(
                     title = stringResource(R.string.settings_drive_backup),
-                    subtitle = stringResource(R.string.settings_coming_soon),
+                    subtitle = stringResource(R.string.settings_drive_backup_hint),
                     icon = R.drawable.ic_cloud,
-                    enabled = false,
-                    onClick = {},
+                    onClick = onOpenBackup,
                 )
             }
             item {
@@ -477,7 +477,7 @@ private fun lockTimeoutLabel(seconds: Int): String = stringResource(
     },
 )
 
-private fun LazyListScope.section(titleRes: Int) {
+internal fun LazyListScope.section(titleRes: Int) {
     item {
         Text(
             stringResource(titleRes),
@@ -492,7 +492,7 @@ private fun LazyListScope.section(titleRes: Int) {
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     subtitle: String?,
     icon: Int,
@@ -511,7 +511,7 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun ClickRow(title: String, subtitle: String?, icon: Int, onClick: () -> Unit, enabled: Boolean = true) {
+internal fun ClickRow(title: String, subtitle: String?, icon: Int, onClick: () -> Unit, enabled: Boolean = true) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = subtitle?.let { { Text(it) } },

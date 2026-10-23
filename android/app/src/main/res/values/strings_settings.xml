@@ -41,7 +41,6 @@
 
     <string name="settings_backup">Backup &amp; export</string>
     <string name="settings_drive_backup">Google Drive backup</string>
-    <string name="settings_coming_soon">Coming soon</string>
     <string name="settings_export">Export as text</string>
     <string name="settings_export_hint">Share a .txt file of all your entries</string>
 

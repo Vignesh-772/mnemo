@@ -99,7 +99,7 @@ class BackupMapperTest {
         val clips = plan.toSave.single().audio
         assertEquals("a clip id that is not a plain id is dropped", listOf("ok", "dots"), clips.map { it.id })
         assertEquals("a path in a file name is replaced by the clip's own name", "ok.m4a", clips[0].fileName)
-        assertEquals("ok.m4a".replace("ok", "dots"), clips[1].fileName)
+        assertEquals("a hidden file name is replaced too", "dots.m4a", clips[1].fileName)
     }
 
     @Test

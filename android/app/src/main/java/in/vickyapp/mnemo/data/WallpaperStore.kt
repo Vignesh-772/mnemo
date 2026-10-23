@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
+import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,7 +56,7 @@ class WallpaperStore(private val directory: File, private val resolver: ContentR
             val longSide = max(decoded.width, decoded.height)
             val fitted = if (longSide > MAX_SIDE) {
                 val scale = MAX_SIDE.toFloat() / longSide
-                Bitmap.createScaledBitmap(decoded, (decoded.width * scale).roundToInt(), (decoded.height * scale).roundToInt(), true)
+                decoded.scale((decoded.width * scale).roundToInt(), (decoded.height * scale).roundToInt())
             } else {
                 decoded
             }

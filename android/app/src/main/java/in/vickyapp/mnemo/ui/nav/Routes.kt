@@ -20,6 +20,10 @@ sealed interface Route {
     @Serializable data object Paywall : Route
     @Serializable data object Licenses : Route
 
+    // M6: the encrypted Drive backup, and restoring from it.
+    @Serializable data object Backup : Route
+    @Serializable data object Restore : Route
+
     // M5: the store, the pickers, and the live preview of whatever is locked.
     @Serializable data object ThemeStore : Route
     @Serializable data object FontPicker : Route

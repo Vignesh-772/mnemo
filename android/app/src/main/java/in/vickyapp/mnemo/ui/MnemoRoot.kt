@@ -43,6 +43,10 @@ import `in`.vickyapp.mnemo.AppContainer
 import `in`.vickyapp.mnemo.R
 import `in`.vickyapp.mnemo.domain.UpdateDecision
 import `in`.vickyapp.mnemo.platform.openStoreListing
+import `in`.vickyapp.mnemo.backup.RestoreSource
+import `in`.vickyapp.mnemo.ui.backup.BackupScreen
+import `in`.vickyapp.mnemo.ui.backup.BackupViewModel
+import `in`.vickyapp.mnemo.ui.backup.RestoreFlowScreen
 import `in`.vickyapp.mnemo.ui.calendar.CalendarScreen
 import `in`.vickyapp.mnemo.ui.calendar.CalendarViewModel
 import `in`.vickyapp.mnemo.ui.detail.DetailScreen
@@ -220,6 +224,7 @@ private fun MnemoNavigation(root: RootViewModel) {
                     onOpenFonts = { navController.navigate(Route.FontPicker) },
                     onOpenWallpapers = { navController.navigate(Route.WallpaperPicker) },
                     onOpenSounds = { navController.navigate(Route.SoundPicker) },
+                    onOpenBackup = { navController.navigate(Route.Backup) },
                 )
             }
             composable<Route.Editor> { entry ->
@@ -252,6 +257,17 @@ private fun MnemoNavigation(root: RootViewModel) {
                 PaywallScreen(viewModel = vm, onClose = { navController.popBackStack() })
             }
             composable<Route.Licenses> { LicensesScreen(onBack = { navController.popBackStack() }) }
+            composable<Route.Backup> {
+                val vm = containerViewModel { BackupViewModel(it) }
+                BackupScreen(viewModel = vm, onBack = { navController.popBackStack() }, onRestore = { navController.navigate(Route.Restore) })
+            }
+            composable<Route.Restore> {
+                RestoreFlowScreen(
+                    source = RestoreSource.Drive,
+                    onClose = { navController.popBackStack() },
+                    onFinished = { navController.popBackStack() },
+                )
+            }
 
             composable<Route.ThemeStore> {
                 val vm = containerViewModel { ThemeStoreViewModel(it) }
