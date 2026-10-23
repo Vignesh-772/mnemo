@@ -27,11 +27,15 @@ struct PaywallView: View {
     }
 
     private var storeView: some View {
-        SubscriptionStoreView(productIDs: [ProductIDs.proMonthly]) {
-            PaywallMarketing()
-        }
+        pinnedControls(
+            SubscriptionStoreView(productIDs: [ProductIDs.proMonthly]) {
+                PaywallMarketing()
+            }
+        )
         .subscriptionStoreButtonLabel(.multiline)
         .storeButton(.visible, for: .restorePurchases)
+        // One way out only: the navigation bar's Close. The store view adds its own X in a sheet.
+        .storeButton(.hidden, for: .cancellation)
         .subscriptionStorePolicyDestination(url: StoreLinks.privacyPolicy, for: .privacyPolicy)
         .subscriptionStorePolicyDestination(url: StoreLinks.termsOfService, for: .termsOfService)
         .onInAppPurchaseCompletion { _, result in
@@ -44,25 +48,39 @@ struct PaywallView: View {
     }
 }
 
+extension PaywallView {
+    /// The subscribe button, with its price and free week, stays in view while the benefits scroll above it.
+    /// iOS 17 has no placement option, so there the controls follow the content instead; the
+    /// marketing block is kept short so they are usually on screen anyway.
+    @ViewBuilder
+    fileprivate func pinnedControls<Content: View>(_ view: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            view.subscriptionStoreControlStyle(.compactPicker, placement: .buttonsInBottomBar)
+        } else {
+            view
+        }
+    }
+}
+
 /// Above the store buttons: a hero, then the benefits of spec §8.
 private struct PaywallMarketing: View {
     @Environment(\.mnemo) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.unit * 3) {
-            VStack(spacing: Metrics.unit) {
+        VStack(alignment: .leading, spacing: Metrics.unit * 2) {
+            VStack(spacing: Metrics.unit / 2) {
                 Image(systemName: "sparkles")
-                    .font(.system(size: 44, weight: .light))
+                    .font(.system(size: 30, weight: .light))
                     .foregroundStyle(theme.accent)
                     .accessibilityHidden(true)
                 Text("Make Mnemo yours")
-                    .font(theme.typography.display(.title, size: 28, weight: .semibold))
+                    .font(theme.typography.display(.title, size: 26, weight: .semibold))
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity)
-            ProBenefitsList()
-            AlwaysFreeNote()
+            ProBenefitsList(spacing: Metrics.unit * 1.5)
+            AlwaysFreeNote(framed: false)
         }
         .foregroundStyle(theme.text)
         .padding(.horizontal, Metrics.screenPadding)

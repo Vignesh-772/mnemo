@@ -145,24 +145,26 @@ struct WallpaperPickerScreen: View {
         }
     }
 
-    private func thumbnail(_ id: String) -> some View {
-        Group {
-            if let image = WallpaperImages.bundled(id, thumbnail: true) {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                theme.surfaceVariant
+    /// A picture that fills its tile. It is an overlay on a clear base so the tile keeps the
+    /// size the grid gave it; a scaled-to-fill image on its own would widen the cell.
+    private func filled(_ image: UIImage?) -> some View {
+        Color.clear
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    theme.surfaceVariant
+                }
             }
-        }
+            .clipped()
+    }
+
+    private func thumbnail(_ id: String) -> some View {
+        filled(WallpaperImages.bundled(id, thumbnail: true))
     }
 
     private var photoThumbnail: some View {
-        Group {
-            if let image = app.wallpapers.image() {
-                Image(uiImage: image).resizable().scaledToFill()
-            } else {
-                theme.surfaceVariant
-            }
-        }
+        filled(app.wallpapers.image())
     }
 
     // MARK: Own photo

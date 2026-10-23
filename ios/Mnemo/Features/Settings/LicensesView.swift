@@ -32,14 +32,20 @@ struct LicensesView: View {
         self.intro = intro
         self.items = items
 
-        func font(_ name: String) -> String {
-            bundle.url(forResource: name, withExtension: "txt", subdirectory: "fonts")
+        func font(_ name: String, in folder: String = "fonts") -> String {
+            bundle.url(forResource: name, withExtension: "txt", subdirectory: folder)
                 .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
         }
-        notices = [
+        let pro: [(String, String)] = [
+            ("Caveat", "caveat"), ("Courier Prime", "courierprime"), ("EB Garamond", "ebgaramond"), ("Fraunces", "fraunces"),
+            ("Kalam", "kalam"), ("Literata", "literata"), ("Nunito", "nunito"), ("Patrick Hand", "patrickhand"),
+        ]
+        notices = ([
             Notice(title: "Lora: SIL Open Font License 1.1", text: font("Lora-OFL")),
             Notice(title: "Atkinson Hyperlegible: SIL Open Font License 1.1", text: font("AtkinsonHyperlegible-OFL")),
-        ].filter { !$0.text.isEmpty }
+        ] + pro.map { name, file in
+            Notice(title: "\(name): SIL Open Font License 1.1", text: font("\(file)-OFL", in: "fonts-pro"))
+        }).filter { !$0.text.isEmpty }
     }
 
     var body: some View {

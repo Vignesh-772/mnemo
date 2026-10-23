@@ -67,12 +67,22 @@ struct ThemeStoreScreen: View {
     private func trialBanner(_ tried: Theme, until: Date) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "clock").accessibilityHidden(true)
-            Text("Trying \(tried.name) until \(until.formatted(date: .omitted, time: .shortened)).")
+            Text("Trying \(tried.name) until \(Self.endText(until)).")
                 .font(theme.typography.label)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .mnemoCard(padding: 12)
         .accessibilityElement(children: .combine)
+    }
+
+    /// "today at 3:05 PM" or "tomorrow at 3:05 PM": a 24-hour trial ends within a day or so,
+    /// and a bare clock time would not say which one.
+    private static func endText(_ date: Date) -> String {
+        let time = date.formatted(date: .omitted, time: .shortened)
+        let calendar = Calendar.current
+        if calendar.isDateInToday(date) { return "today at \(time)" }
+        if calendar.isDateInTomorrow(date) { return "tomorrow at \(time)" }
+        return date.formatted(date: .abbreviated, time: .shortened)
     }
 
     // MARK: Actions
@@ -136,7 +146,7 @@ private struct ThemeCard: View {
                 .accessibilityLabel(accessibilityLabel)
                 .accessibilityAddTraits(inUse ? .isSelected : [])
             HStack(alignment: .firstTextBaseline) {
-                Text(item.name).font(current.typography.label.weight(.semibold)).lineLimit(1)
+                Text(item.name).font(current.typography.label.weight(.semibold)).lineLimit(2)
                 Spacer(minLength: 4)
                 badge
             }
@@ -146,37 +156,54 @@ private struct ThemeCard: View {
 
     private var swatch: some View {
         let typography = Typography.resolve(theme: item, fontID: "system")
-        return ZStack(alignment: .topLeading) {
-            Color(hex: palette.background)
-            if let wallpaper = item.wallpaper, let thumb = WallpaperImages.bundled(wallpaper, thumbnail: true) {
-                Image(uiImage: thumb).resizable().scaledToFill()
-            }
-            VStack {
-                Text("Aa")
-                    .font(typography.display(.title, size: 30, weight: .semibold))
-                    .foregroundStyle(Color(hex: palette.text))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Spacer()
-                HStack(spacing: 6) {
-                    dot(palette.primary)
-                    dot(palette.accent)
-                    dot(palette.textSecondary)
-                    Spacer()
-                    if inUse {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: palette.primary))
-                            .accessibilityHidden(true)
-                    }
+        let thumb = item.wallpaper.flatMap { WallpaperImages.bundled($0, thumbnail: true) }
+        return Color(hex: palette.background)
+            .overlay {
+                // An overlay rather than a stack child: a scaled-to-fill image would
+                // otherwise stretch the swatch and push the sample out of view.
+                if let thumb {
+                    Image(uiImage: thumb).resizable().scaledToFill()
                 }
             }
-            .padding(10)
+            .clipped()
+            .overlay { sample(typography: typography, onWallpaper: thumb != nil) }
+            .frame(height: 112)
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                    .strokeBorder(inUse ? current.primary : current.outline, lineWidth: inUse ? 2.5 : 1)
+            )
+            .contentShape(Rectangle())
+    }
+
+    /// The "Aa" and the palette dots. On a wallpaper they sit on a surface chip at 92%,
+    /// as cards do in the app, so they stay legible whatever the picture looks like.
+    private func sample(typography: Typography, onWallpaper: Bool) -> some View {
+        VStack {
+            Text("Aa")
+                .font(typography.display(.title, size: 30, weight: .semibold))
+                .foregroundStyle(Color(hex: palette.text))
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                dot(palette.primary)
+                dot(palette.accent)
+                dot(palette.textSecondary)
+                Spacer()
+                if inUse {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(hex: palette.primary))
+                        .accessibilityHidden(true)
+                }
+            }
         }
-        .frame(height: 112)
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
-                .strokeBorder(inUse ? current.primary : current.outline, lineWidth: inUse ? 2.5 : 1)
-        )
-        .contentShape(Rectangle())
+        .padding(onWallpaper ? 8 : 0)
+        .background {
+            if onWallpaper {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color(hex: palette.surface).opacity(0.92))
+            }
+        }
+        .padding(10)
     }
 
     private func dot(_ hex: String) -> some View {

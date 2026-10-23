@@ -15,6 +15,9 @@ struct DebugMenuScreen: View {
     @State private var minBuild = ""
     @State private var recommendedBuild = ""
     @State private var paywall = PaywallChoice.remote
+    @State private var adsEnabled = PaywallChoice.remote
+    @State private var adsGrace = ""
+    @State private var adsInterval = ""
     @State private var pending: [PendingNotificationSummary]?
     @State private var confirmCrash = false
     @State private var seeded = false
@@ -32,6 +35,16 @@ struct DebugMenuScreen: View {
                     ForEach(PaywallChoice.allCases) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                Picker("ads_enabled", selection: $adsEnabled) {
+                    ForEach(PaywallChoice.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                TextField("Ads grace days", text: $adsGrace)
+                    .keyboardType(.numberPad)
+                    .accessibilityLabel("Ads grace days")
+                TextField("Ads feed interval", text: $adsInterval)
+                    .keyboardType(.numberPad)
+                    .accessibilityLabel("Ads feed interval")
                 Button("Apply overrides", action: apply)
                 Button("Clear overrides", role: .destructive, action: clear)
                 LabeledContent("Running build", value: String(app.updates.currentBuild))
@@ -39,6 +52,26 @@ struct DebugMenuScreen: View {
                 Text("Remote Config overrides")
             } footer: {
                 Text("Overrides win over Remote Config in debug builds. A minimum above the running build brings up the forced-update screen.")
+            }
+
+            Section {
+                LabeledContent("Pro", value: app.entitlements.isPro ? "Active" : "Not active")
+                LabeledContent("Owned products", value: String(app.entitlements.entitlements.ownedProducts.count))
+                LabeledContent("Ads", value: app.ads.shouldShowAds ? "Showing" : "Off")
+                LabeledContent("Native ads loaded", value: String(app.ads.nativeAds.count))
+                LabeledContent("StoreKit test session", value: StoreKitTesting.isActive ? "Active" : "Off")
+                Button("Forget test purchases") {
+                    StoreKitTesting.clearPurchases()
+                    Task { await app.entitlements.refresh() }
+                }
+                Button("End theme trial") {
+                    app.settings.themeTrial = nil
+                    app.themes.refreshClock()
+                }
+            } header: {
+                Text("Pro and ads")
+            } footer: {
+                Text("Test purchases need the app started with MNEMO_STOREKIT_FILE, or run from Xcode with the scheme's StoreKit configuration.")
             }
 
             Section("Actions") {
@@ -94,6 +127,9 @@ struct DebugMenuScreen: View {
         minBuild = overrides.minBuildIOS.map(String.init) ?? ""
         recommendedBuild = overrides.recommendedBuildIOS.map(String.init) ?? ""
         paywall = overrides.paywallEnabled.map { $0 ? .on : .off } ?? .remote
+        adsEnabled = overrides.adsEnabled.map { $0 ? .on : .off } ?? .remote
+        adsGrace = overrides.adsGraceDays.map(String.init) ?? ""
+        adsInterval = overrides.adsFeedInterval.map(String.init) ?? ""
     }
 
     private func apply() {
@@ -101,7 +137,10 @@ struct DebugMenuScreen: View {
         app.settings.debugOverrides = DebugOverrides(
             minBuildIOS: Int(minBuild),
             recommendedBuildIOS: Int(recommendedBuild),
-            paywallEnabled: paywall == .remote ? nil : paywall == .on
+            paywallEnabled: paywall == .remote ? nil : paywall == .on,
+            adsEnabled: adsEnabled == .remote ? nil : adsEnabled == .on,
+            adsGraceDays: Int(adsGrace),
+            adsFeedInterval: Int(adsInterval)
         )
         app.config.reload()
         app.updates.evaluate()
@@ -112,6 +151,9 @@ struct DebugMenuScreen: View {
         minBuild = ""
         recommendedBuild = ""
         paywall = .remote
+        adsEnabled = .remote
+        adsGrace = ""
+        adsInterval = ""
         app.config.reload()
         app.updates.evaluate()
     }

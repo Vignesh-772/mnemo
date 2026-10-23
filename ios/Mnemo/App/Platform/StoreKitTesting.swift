@@ -26,7 +26,11 @@ enum StoreKitTesting {
               NSClassFromString("SKTestSession") != nil
         else { return }
         guard let created = try? SKTestSession(contentsOf: URL(fileURLWithPath: path)) else { return }
-        if env["MNEMO_STOREKIT_RESET"] == "1" { created.resetToDefaultState() }
+        if env["MNEMO_STOREKIT_RESET"] == "1" {
+            // Resetting the settings does not remove purchases, so clear those as well.
+            created.resetToDefaultState()
+            created.clearTransactions()
+        }
         created.disableDialogs = env["MNEMO_STOREKIT_AUTO"] == "1"
         created.askToBuyEnabled = false
         session = created
