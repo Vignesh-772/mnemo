@@ -47,6 +47,10 @@ packages:
   GoogleUserMessagingPlatform:
     url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
     exactVersion: 3.1.0
+  # Drive backup (M6): sign-in with the drive.appdata scope; the REST calls are plain URLSession.
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    exactVersion: 10.1.0
 
 targets:
   Mnemo:
@@ -89,6 +93,8 @@ targets:
         product: GoogleMobileAds
       - package: GoogleUserMessagingPlatform
         product: GoogleUserMessagingPlatform
+      - package: GoogleSignIn
+        product: GoogleSignIn
     info:
       path: Mnemo/Info.plist
       properties:
@@ -116,6 +122,17 @@ targets:
         NSFaceIDUsageDescription: Unlock your diary with Face ID.
         # Coarse is enough for a place name, so reduced accuracy is the default.
         NSLocationDefaultAccuracyReduced: true
+        # Google sign-in for the Drive backup (M6). The client id and its reversed form are the
+        # iOS OAuth client in GoogleService-Info.plist; a test keeps the three in step.
+        GIDClientID: 886597355552-kvf7jf8njm2cad9fui0u1fd79veahg5k.apps.googleusercontent.com
+        CFBundleURLTypes:
+          - CFBundleURLSchemes:
+              - com.googleusercontent.apps.886597355552-kvf7jf8njm2cad9fui0u1fd79veahg5k
+        # The scheduled backup is a BGProcessingTask: best effort, run by iOS when it likes.
+        UIBackgroundModes:
+          - processing
+        BGTaskSchedulerPermittedIdentifiers:
+          - in.vickyapp.mnemo.backup
         # Off until the user's crash_reports_enabled setting is applied at launch,
         # so nothing is collected in the gap before that code runs.
         FirebaseCrashlyticsCollectionEnabled: false
@@ -220,6 +237,9 @@ targets:
     platform: iOS
     sources:
       - path: MnemoTests
+      # The backup conformance vectors, which Android's tests read too (spec-pro-backup M6).
+      - path: ../shared-assets/backup-vectors.json
+        buildPhase: resources
     dependencies:
       - target: Mnemo
     settings:
