@@ -1,0 +1,32 @@
+# Signing material lives in the secrets repo, never here.
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+key.properties
+android/local.properties
+
+# Build output
+android/.gradle/
+android/.kotlin/
+android/build/
+android/*/build/
+android/captures/
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj/
+*.xcarchive
+*.ipa
+*.aab
+*.apk
+
+# Tooling
+.DS_Store
+.idea/
+*.iml
+__pycache__/
+node_modules/
+firebase/.firebase/
+firebase/*.log
+tools/disk_guard.log
