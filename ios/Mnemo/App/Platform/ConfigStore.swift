@@ -51,15 +51,24 @@ final class UpdateController {
     init(
         configStore: ConfigStore,
         settings: SettingsStore,
-        bundle: Bundle = .main,
+        currentBuild: Int = UpdateController.build(from: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion")),
+        appStoreID: String = Bundle.main.object(forInfoDictionaryKey: "MnemoAppStoreID") as? String ?? "",
         now: @escaping () -> Date = Date.init
     ) {
         self.configStore = configStore
         self.settings = settings
         self.now = now
-        currentBuild = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
-        appStoreID = bundle.object(forInfoDictionaryKey: "MnemoAppStoreID") as? String ?? ""
+        self.currentBuild = currentBuild
+        self.appStoreID = appStoreID
         evaluate()
+    }
+
+    /// `CFBundleVersion` as a number. Anything unreadable counts as 0, which is
+    /// below every minimum: an unreadable build can only err towards updating.
+    nonisolated static func build(from value: Any?) -> Int {
+        if let text = value as? String { return Int(text) ?? 0 }
+        if let number = value as? NSNumber { return number.intValue }
+        return 0
     }
 
     var shouldShowSoftPrompt: Bool { decision == .soft && !softPromptHandledThisSession }

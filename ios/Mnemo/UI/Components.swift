@@ -185,8 +185,12 @@ struct FlowLayout: Layout {
 // MARK: - Formatting
 
 enum Formatters {
-    private static func formatter(template: String) -> DateFormatter {
+    /// Formatters follow the calendar they are given, including its time zone, so
+    /// a day key is always shown as the same local day it was made from.
+    private static func formatter(template: String, calendar: Calendar = .current) -> DateFormatter {
         let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
         f.setLocalizedDateFormatFromTemplate(template)
         return f
     }
@@ -203,13 +207,13 @@ enum Formatters {
         if key == DayKey.addingDays(-1, to: today, calendar: calendar) { return "Yesterday" }
         guard let date = DayKey.date(from: key, calendar: calendar) else { return key }
         let sameYear = DayKey.parts(of: key)?.year == DayKey.parts(of: today)?.year
-        return formatter(template: sameYear ? "EEEdMMM" : "EEEdMMMy").string(from: date)
+        return formatter(template: sameYear ? "EEEdMMM" : "EEEdMMMy", calendar: calendar).string(from: date)
     }
 
     /// "Thursday, 23 October 2025".
     static func longDate(for key: String, calendar: Calendar = .current) -> String {
         guard let date = DayKey.date(from: key, calendar: calendar) else { return key }
-        return formatter(template: "EEEEdMMMMy").string(from: date)
+        return formatter(template: "EEEEdMMMMy", calendar: calendar).string(from: date)
     }
 
     /// "October 2025".

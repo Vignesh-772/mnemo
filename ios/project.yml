@@ -80,9 +80,10 @@ targets:
         # Only Apple crypto (CryptoKit, CommonCrypto) is linked, which is what
         # makes this answer true. Adding a crypto library changes it.
         ITSAppUsesNonExemptEncryption: false
-        # Filled in once the app has an App Store id; the update screen falls
-        # back to App Store search while it is empty.
-        MnemoAppStoreID: ""
+        # The App Store Connect Apple ID. Update screens and "Rate Mnemo" open
+        # itms-apps://apps.apple.com/app/id<this>; if it is ever empty they fall
+        # back to App Store search.
+        MnemoAppStoreID: "6826364676"
         NSMicrophoneUsageDescription: Mnemo records your voice notes. Recordings stay on your phone.
         NSSpeechRecognitionUsageDescription: Mnemo turns your voice notes into text, on your phone when possible.
         NSLocationWhenInUseUsageDescription: Mnemo can tag a memory with the place you're in, so you can look back by place.
