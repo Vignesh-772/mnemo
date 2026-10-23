@@ -364,6 +364,24 @@ final class PrivacyConfigurationTests: XCTestCase {
                        "Collection must follow crash_reports_enabled, so it starts disabled and the setting turns it on")
     }
 
+    func testThePrivacyManifestDeclaresNoTrackingAndTheUserDefaultsReason() throws {
+        let url = try XCTUnwrap(Bundle(for: ThemeStore.self).url(forResource: "PrivacyInfo", withExtension: "xcprivacy"),
+                                "App Store uploads need the manifest at the bundle root")
+        let manifest = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: Any])
+        XCTAssertEqual(manifest["NSPrivacyTracking"] as? Bool, false, "Mnemo does not track")
+        XCTAssertEqual((manifest["NSPrivacyTrackingDomains"] as? [Any])?.count, 0, "No tracking domains")
+        let apis = manifest["NSPrivacyAccessedAPITypes"] as? [[String: Any]] ?? []
+        let defaults = apis.first { $0["NSPrivacyAccessedAPIType"] as? String == "NSPrivacyAccessedAPICategoryUserDefaults" }
+        XCTAssertEqual(defaults?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["CA92.1"], "UserDefaults holds the app's own settings")
+        let collected = (manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? []).compactMap { $0["NSPrivacyCollectedDataType"] as? String }
+        XCTAssertEqual(Set(collected), ["NSPrivacyCollectedDataTypeCrashData", "NSPrivacyCollectedDataTypeOtherDiagnosticData", "NSPrivacyCollectedDataTypeDeviceID"],
+                       "Only crash diagnostics and the installation id, matching the Play data-safety answers; never diary content")
+        for entry in manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? [] {
+            XCTAssertEqual(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool, false, "Nothing is linked to an identity")
+            XCTAssertEqual(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool, false, "Nothing is used for tracking")
+        }
+    }
+
     func testTheAppIdentityMatchesSpecSection2() {
         XCTAssertEqual(Bundle(for: ThemeStore.self).bundleIdentifier, "in.vickyapp.mnemo")
         XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.0.0")

@@ -22,10 +22,13 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer()
-                Button("Skip") { finish() }
-                    .font(theme.typography.label)
-                    .foregroundStyle(theme.textSecondary)
-                    .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
+                Button { finish() } label: {
+                    Text("Skip")
+                        .font(theme.typography.label)
+                        .foregroundStyle(theme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .minTouchTarget()
+                }
             }
             .padding(.horizontal, Metrics.screenPadding - 8)
 
@@ -83,9 +86,12 @@ struct OnboardingView: View {
             switch page {
             case 2:
                 primaryButton("Turn on reminders") { Task { await turnOnReminders() } }
-                Button("Not now") { advance() }
-                    .font(theme.typography.body(.body, size: 17, weight: .medium))
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTouchTarget)
+                Button { advance() } label: {
+                    Text("Not now")
+                        .font(theme.typography.body(.body, size: 17, weight: .medium))
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTouchTarget)
+                        .contentShape(Rectangle())
+                }
             case Self.lastPage:
                 primaryButton("Start writing") { finish() }
             default:
@@ -95,13 +101,8 @@ struct OnboardingView: View {
     }
 
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(theme.typography.body(.body, size: 17, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 52)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: Metrics.cardRadius))
+        Button(title, action: action)
+            .buttonStyle(.mnemoPrimary)
     }
 
     private func advance() {

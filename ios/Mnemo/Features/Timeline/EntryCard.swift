@@ -51,9 +51,11 @@ struct EntryCard: View {
     }
 
     private var accessibilitySummary: String {
+        // Parts are joined with ". ", so a part's own final full stop is dropped.
+        func spoken(_ text: String) -> String { text.trimmingCharacters(in: CharacterSet(charactersIn: ". ")) }
         var parts = [Formatters.time(entry.createdDate)]
-        if !entry.headline.isEmpty { parts.append(entry.headline) }
-        if !entry.excerpt.isEmpty { parts.append(entry.excerpt) }
+        if !entry.headline.isEmpty { parts.append(spoken(entry.headline)) }
+        if !entry.excerpt.isEmpty { parts.append(spoken(entry.excerpt)) }
         if let mood = entry.moodValue { parts.append(mood.accessibilityText) }
         if let place = entry.location { parts.append("Place: \(place.displayName)") }
         if entry.hasAudio { parts.append("Has a voice recording") }

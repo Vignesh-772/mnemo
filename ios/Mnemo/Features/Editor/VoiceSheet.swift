@@ -14,11 +14,11 @@ struct VoiceSheet: View {
 
     var body: some View {
         @Bindable var recorder = recorder
-        VStack(spacing: Metrics.unit * 2) {
+        VStack(spacing: Metrics.unit * 1.5) {
             header
             transcriptArea
             LevelMeter(levels: recorder.levels, isActive: recorder.state == .recording)
-                .frame(height: 36)
+                .frame(height: 32)
                 .accessibilityHidden(true)
             timer
             recordButton
@@ -55,11 +55,13 @@ struct VoiceSheet: View {
             }
             Spacer()
             if recorder.reachedLimit && !recorder.isBusy {
-                Button("Done") { dismiss() }.font(theme.typography.body(.body, size: 17, weight: .semibold))
+                Button { dismiss() } label: {
+                    Text("Done").font(theme.typography.body(.body, size: 17, weight: .semibold)).minTouchTarget()
+                }
             } else if !recorder.isBusy {
-                Button("Close") { dismiss() }
-                    .font(theme.typography.body(.body, size: 17))
-                    .frame(minHeight: Metrics.minTouchTarget)
+                Button { dismiss() } label: {
+                    Text("Close").font(theme.typography.body(.body, size: 17)).minTouchTarget()
+                }
             }
         }
     }
@@ -72,7 +74,7 @@ struct VoiceSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel(recorder.transcript.isEmpty ? placeholder : "Transcript: \(recorder.transcript)")
         }
-        .frame(maxHeight: .infinity)
+        .frame(minHeight: 72, maxHeight: .infinity)
         .padding(Metrics.unit * 1.5)
         .background(theme.surface, in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous).strokeBorder(theme.outline, lineWidth: 0.5))
@@ -114,7 +116,7 @@ struct VoiceSheet: View {
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(.white)
             }
-            .frame(width: 96, height: 96)
+            .frame(width: 92, height: 92)
         }
         .disabled(recorder.state == .starting || recorder.state == .finishing)
         .accessibilityLabel(recording ? "Stop recording" : "Start recording")
@@ -141,9 +143,10 @@ struct VoiceSheet: View {
         } else if let note = recorder.transcriptionNote {
             problemText(note)
         } else if !recorder.keepAudio && !recorder.isBusy {
-            Text("Only the words are kept. Turn on Keep recording to save the audio too.")
+            Text("Only the words are saved. Turn on Keep recording to save the audio too.")
                 .font(theme.typography.caption).foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -20,22 +20,14 @@ struct LockView: View {
                 .font(theme.typography.body())
                 .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
-            Button {
-                Task { await app.lock.unlock() }
-            } label: {
-                Text("Unlock")
-                    .font(theme.typography.body(.body, size: 17, weight: .semibold))
-                    .frame(minWidth: 180, minHeight: 52)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: Metrics.cardRadius))
+            Button("Unlock") { Task { await app.lock.unlock() } }
+                .buttonStyle(.mnemoPrimaryCompact)
             Spacer()
         }
         .padding(Metrics.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.background.ignoresSafeArea())
         .foregroundStyle(theme.text)
-        .accessibilityAddTraits(.isModal)
     }
 }
 

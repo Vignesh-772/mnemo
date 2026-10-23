@@ -21,15 +21,8 @@ struct ForcedUpdateView: View {
                 .font(theme.typography.body())
                 .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
-            Button {
-                openURL(app.updates.storeURL)
-            } label: {
-                Text("Update")
-                    .font(theme.typography.body(.body, size: 17, weight: .semibold))
-                    .frame(maxWidth: .infinity, minHeight: 52)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: Metrics.cardRadius))
+            Button("Update") { openURL(app.updates.storeURL) }
+                .buttonStyle(.mnemoPrimary)
             Spacer()
             #if DEBUG
             // Without this a debug override of the minimum build would trap the
@@ -40,6 +33,7 @@ struct ForcedUpdateView: View {
                 app.updates.evaluate()
             }
             .font(theme.typography.caption)
+            .minTouchTarget()
             #endif
         }
         .padding(.horizontal, Metrics.screenPadding + Metrics.unit)
@@ -47,6 +41,5 @@ struct ForcedUpdateView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(theme.background.ignoresSafeArea())
         .foregroundStyle(theme.text)
-        .accessibilityAddTraits(.isModal)
     }
 }

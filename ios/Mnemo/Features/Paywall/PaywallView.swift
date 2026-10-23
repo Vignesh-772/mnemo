@@ -51,14 +51,9 @@ struct PaywallView: View {
                     }
                     .mnemoCard()
 
-                    Button {} label: {
-                        Text("Start 7-day free trial · coming soon")
-                            .font(theme.typography.body(.body, size: 17, weight: .semibold))
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.roundedRectangle(radius: Metrics.cardRadius))
-                    .disabled(true)
+                    Button("Start 7-day free trial · coming soon") {}
+                        .buttonStyle(.mnemoPrimary)
+                        .disabled(true)
                 }
                 .padding(Metrics.screenPadding)
             }
@@ -107,8 +102,7 @@ struct ProComingSoonSheet: View {
                 .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
             Button("OK") { dismiss() }
-                .buttonStyle(.borderedProminent)
-                .frame(minHeight: Metrics.minTouchTarget)
+                .buttonStyle(.mnemoPrimaryCompact)
         }
         .padding(Metrics.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

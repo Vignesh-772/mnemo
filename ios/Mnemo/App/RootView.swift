@@ -42,6 +42,8 @@ struct RootView: View {
             } else {
                 MainTabs(tab: $tab)
                     .transition(.opacity)
+                    // Behind the update or lock screen, VoiceOver must not reach the diary.
+                    .accessibilityHidden(container.updates.decision == .force || container.lock.isLocked)
             }
 
             if container.updates.decision == .force {
@@ -84,6 +86,12 @@ struct RootView: View {
             Button("Later", role: .cancel) { container.updates.snoozeSoftPrompt() }
         } message: {
             Text(container.updates.message)
+        }
+        .onChange(of: container.updates.decision) { _, decision in
+            // A keyboard left up would sit on top of the forced-update screen.
+            if decision == .force {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            }
         }
         .onChange(of: container.review.requestToken) { requestReview() }
         .onChange(of: NotificationRouter.shared.pendingAction) { _, action in handle(action) }

@@ -69,7 +69,8 @@ private struct TitleModifier: ViewModifier {
                     Text(title)
                         .font(theme.typography.screenTitle)
                         .foregroundStyle(theme.text)
-                        .accessibilityAddTraits(.isHeader)
+                        // The navigation bar already announces its title.
+                        .accessibilityHidden(true)
                 }
             }
     }
@@ -79,6 +80,42 @@ extension View {
     func mnemoCard(padding: CGFloat = 16) -> some View { modifier(CardModifier(padding: padding)) }
     func mnemoScreen() -> some View { modifier(ScreenModifier()) }
     func mnemoTitle(_ title: String) -> some View { modifier(TitleModifier(title: title)) }
+}
+
+// MARK: - Buttons
+
+/// The app's filled button. `.borderedProminent` would take its label colour from
+/// the surrounding `foregroundStyle`; this one always uses the theme's
+/// `onPrimary` on `primary`, the pair the contrast tests check.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.mnemo) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    var fullWidth = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+        configuration.label
+            .font(theme.typography.body(.body, size: 17, weight: .semibold))
+            .foregroundStyle(theme.onPrimary)
+            .padding(.horizontal, Metrics.unit * 3)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: 52)
+            .background(theme.primary.opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.4), in: shape)
+            .contentShape(shape)
+    }
+}
+
+extension ButtonStyle where Self == PrimaryButtonStyle {
+    static var mnemoPrimary: PrimaryButtonStyle { PrimaryButtonStyle() }
+    static var mnemoPrimaryCompact: PrimaryButtonStyle { PrimaryButtonStyle(fullWidth: false) }
+}
+
+extension View {
+    /// Makes the whole 44 x 44 pt area tappable. The frame has to sit inside a
+    /// button's label: around the button it would not enlarge the hit area.
+    func minTouchTarget() -> some View {
+        frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
+            .contentShape(Rectangle())
+    }
 }
 
 // MARK: - Chips
@@ -120,10 +157,9 @@ struct PlaceChip: View {
     let name: String
 
     var body: some View {
-        Label {
-            Text(name).font(theme.typography.caption).lineLimit(1)
-        } icon: {
+        HStack(spacing: 4) {
             Image(systemName: "mappin.and.ellipse").imageScale(.small)
+            Text(name).font(theme.typography.caption).lineLimit(1)
         }
         .foregroundStyle(theme.textSecondary)
         .padding(.horizontal, 10)

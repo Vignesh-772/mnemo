@@ -42,14 +42,15 @@ struct EditorScreen: View {
             .mnemoTitle(model.isNew ? "New memory" : "Edit memory")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(action: back) { Label("Back", systemImage: "chevron.left") }
-                        .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
+                    Button(action: back) {
+                        Label("Back", systemImage: "chevron.left").labelStyle(.iconOnly).minTouchTarget()
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Save", action: saveAndClose)
-                        .font(.body.weight(.semibold))
-                        .disabled(!model.canSave)
-                        .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
+                    Button(action: saveAndClose) {
+                        Text("Save").font(.body.weight(.semibold)).minTouchTarget()
+                    }
+                    .disabled(!model.canSave)
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -63,7 +64,8 @@ struct EditorScreen: View {
             if let recorder {
                 VoiceSheet(recorder: recorder)
                     .environment(app)
-                    .presentationDetents([.medium])
+                    // Medium to start, and taller on request for a long transcript.
+                    .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -159,6 +161,7 @@ struct EditorScreen: View {
         TextField("Title (optional)", text: $model.draft.title, axis: .vertical)
             .font(theme.typography.entryTitle)
             .lineLimit(1...3)
+            .accessibilityLabel("Title")
             .focused($focus, equals: .title)
             .submitLabel(.next)
             .onSubmit { focus = .body }
@@ -170,6 +173,7 @@ struct EditorScreen: View {
             // 1.5 line height at 17 pt: the face's own leading is about 3 pt.
             .lineSpacing(5)
             .lineLimit(8...)
+            .accessibilityLabel("Entry text")
             .focused($focus, equals: .body)
             .frame(maxWidth: .infinity, minHeight: 200, alignment: .topLeading)
     }
@@ -213,6 +217,7 @@ struct EditorScreen: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.done)
+                    .accessibilityLabel("Add tag")
                     .focused($focus, equals: .tag)
                     .onSubmit { model.commitTagInput() }
                     .onChange(of: model.tagInput) { _, text in

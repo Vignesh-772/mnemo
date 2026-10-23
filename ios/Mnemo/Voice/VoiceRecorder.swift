@@ -13,18 +13,57 @@ struct VoiceCapture: Equatable {
     var keepAudioRequested: Bool
 }
 
-enum VoiceProblem: Equatable {
+enum VoiceProblem: Equatable, Error {
     case microphoneDenied
     case microphoneUnavailable
     case failedToStart
 }
 
+/// Where audio comes from. The microphone in the app; a file in tests, because
+/// the simulator's audio hardware cannot be relied on.
+protocol AudioInput: AnyObject {
+    /// Gets the input ready and reports the format it will deliver. Throws
+    /// `VoiceProblem.microphoneUnavailable` when there is nothing to record from.
+    func prepare() throws -> AVAudioFormat
+    /// Starts delivering buffers, on any thread, until `stop()`.
+    func start(deliver: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws
+    func stop()
+}
+
+/// Permission checks, as closures so tests need no system prompts.
+struct VoicePermissions {
+    var microphone: () async -> Bool
+    var speech: () async -> Bool
+
+    static let system = VoicePermissions(
+        microphone: {
+            switch AVAudioApplication.shared.recordPermission {
+            case .granted: return true
+            case .denied: return false
+            default: return await AVAudioApplication.requestRecordPermission()
+            }
+        },
+        speech: {
+            switch SFSpeechRecognizer.authorizationStatus() {
+            case .authorized:
+                return true
+            case .notDetermined:
+                return await withCheckedContinuation { continuation in
+                    SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
+                }
+            default:
+                return false
+            }
+        }
+    )
+}
+
 /// Records from the microphone and transcribes as it goes (spec §4.4).
 ///
-/// One `AVAudioEngine` input tap feeds two consumers: an `AVAudioFile` (AAC
-/// `.m4a`) and `SFSpeechAudioBufferRecognitionRequest`. The audio is always
-/// recorded to a temporary file, because whether it is kept is only decided at
-/// the end: a failed transcript keeps it whatever the toggle says.
+/// One input tap feeds two consumers: an `AVAudioFile` (AAC `.m4a`) and
+/// `SFSpeechAudioBufferRecognitionRequest`. The audio is always recorded to a
+/// temporary file, because whether it is kept is only decided at the end: a
+/// failed transcript keeps it whatever the toggle says.
 @MainActor @Observable
 final class VoiceRecorder {
     enum State: Equatable { case idle, starting, recording, finishing }
@@ -48,7 +87,8 @@ final class VoiceRecorder {
 
     @ObservationIgnored private let audioStore: AudioStore
     @ObservationIgnored private let localeIdentifier: String
-    @ObservationIgnored private let engine = AVAudioEngine()
+    @ObservationIgnored private let input: AudioInput
+    @ObservationIgnored private let permissions: VoicePermissions
     @ObservationIgnored private let sink = CaptureSink()
     @ObservationIgnored private var recognizer: SFSpeechRecognizer?
     @ObservationIgnored private var request: SFSpeechAudioBufferRecognitionRequest?
@@ -64,11 +104,20 @@ final class VoiceRecorder {
     @ObservationIgnored private var finalWaiter: CheckedContinuation<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
-    init(audioStore: AudioStore, localeIdentifier: String, keepAudio: Bool, maxDuration: TimeInterval = RecordingLimit.free) {
+    init(
+        audioStore: AudioStore,
+        localeIdentifier: String,
+        keepAudio: Bool,
+        maxDuration: TimeInterval = RecordingLimit.free,
+        input: AudioInput = EngineAudioInput(),
+        permissions: VoicePermissions = .system
+    ) {
         self.audioStore = audioStore
         self.localeIdentifier = localeIdentifier
         self.keepAudio = keepAudio
         self.maxDuration = maxDuration
+        self.input = input
+        self.permissions = permissions
     }
 
     var isBusy: Bool { state != .idle }
@@ -89,18 +138,18 @@ final class VoiceRecorder {
         levels = [Float](repeating: 0, count: Self.meterBars)
         state = .starting
 
-        guard await Self.requestMicrophoneAccess() else {
+        guard await permissions.microphone() else {
             problem = .microphoneDenied
             state = .idle
             return
         }
         // Speech is optional: without it the recording is still made and kept.
-        let speechAllowed = await Self.requestSpeechAccess()
+        let speechAllowed = await permissions.speech()
 
         do {
             try beginCapture(speechAllowed: speechAllowed)
         } catch {
-            teardownEngine()
+            teardown()
             if let fileURL { audioStore.discard(temporaryFile: fileURL) }
             fileURL = nil
             problem = (error as? VoiceProblem) ?? .failedToStart
@@ -109,30 +158,12 @@ final class VoiceRecorder {
     }
 
     private func beginCapture(speechAllowed: Bool) throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
-        try session.setActive(true)
-
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        // A device (or simulator) with no microphone reports a zero sample rate.
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceProblem.microphoneUnavailable }
+        let format = try input.prepare()
 
         let url = audioStore.makeTemporaryRecordingURL()
-        let channels = Int(format.channelCount)
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatMPEG4AAC,
-            AVSampleRateKey: format.sampleRate,
-            AVNumberOfChannelsKey: channels,
-            AVEncoderBitRateKey: 48_000 * channels,
-            AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
-        ]
         sink.reset()
         do {
-            sink.setFile(try AVAudioFile(
-                forWriting: url, settings: settings,
-                commonFormat: format.commonFormat, interleaved: format.isInterleaved
-            ))
+            sink.setFile(try AudioFileFactory.makeFile(at: url, format: format))
             fileURL = url
         } catch {
             // No file is not fatal: dictation still works, just without a clip.
@@ -147,9 +178,8 @@ final class VoiceRecorder {
             transcriptionNote = "Live transcription isn't available. Your recording will still be kept."
         }
 
-        sink.install(on: input, format: format)
-        engine.prepare()
-        try engine.start()
+        let sink = self.sink
+        try input.start { buffer in sink.consume(buffer) }
 
         startedAt = Date()
         state = .recording
@@ -167,7 +197,7 @@ final class VoiceRecorder {
         removeObservers()
 
         let duration = Int((startedAt.map { Date().timeIntervalSince($0) } ?? elapsed) * 1000)
-        teardownEngine()
+        teardown()
 
         // Ask the recognizer to finish what it has heard, so the last words count.
         if let request, task != nil {
@@ -197,7 +227,7 @@ final class VoiceRecorder {
         guard state != .idle else { return }
         ticker?.cancel()
         removeObservers()
-        teardownEngine()
+        teardown()
         task?.cancel()
         task = nil
         request = nil
@@ -207,13 +237,11 @@ final class VoiceRecorder {
         state = .idle
     }
 
-    private func teardownEngine() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+    private func teardown() {
+        input.stop()
         sink.setRequest(nil)
         // Releasing the file closes it and finishes the .m4a.
         sink.setFile(nil)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     // MARK: Ticker
@@ -336,8 +364,8 @@ final class VoiceRecorder {
     /// way: stop cleanly and keep what was said.
     private func observeInterruptions() {
         let center = NotificationCenter.default
-        func stopOn(_ name: Notification.Name, object: Any? = nil, where condition: @escaping @Sendable (Notification) -> Bool = { _ in true }) {
-            observers.append(center.addObserver(forName: name, object: object, queue: .main) { [weak self] note in
+        func stopOn(_ name: Notification.Name, where condition: @escaping @Sendable (Notification) -> Bool = { _ in true }) {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 guard condition(note) else { return }
                 Task { @MainActor in await self?.stop() }
             })
@@ -354,32 +382,62 @@ final class VoiceRecorder {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
     }
+}
 
-    // MARK: Permissions
+// MARK: - The microphone
 
-    nonisolated private static func requestMicrophoneAccess() async -> Bool {
-        switch AVAudioApplication.shared.recordPermission {
-        case .granted: return true
-        case .denied: return false
-        default: return await AVAudioApplication.requestRecordPermission()
-        }
+/// The real input: an `AVAudioEngine` tap on the microphone.
+///
+/// Deliberately not main-actor isolated: the tap block runs on the audio thread,
+/// and a block created in an isolated context asserts it is on the main thread.
+final class EngineAudioInput: AudioInput {
+    private let engine = AVAudioEngine()
+
+    func prepare() throws -> AVAudioFormat {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+        try session.setActive(true)
+        // Touching `inputNode` with no input hardware can block until the audio
+        // server times out, which ends in an abort the app cannot catch. Ask the
+        // session first.
+        guard session.isInputAvailable, !session.currentRoute.inputs.isEmpty else { throw VoiceProblem.microphoneUnavailable }
+
+        let format = engine.inputNode.outputFormat(forBus: 0)
+        // A device with no microphone reports a zero sample rate.
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceProblem.microphoneUnavailable }
+        return format
     }
 
-    nonisolated private static func requestSpeechAccess() async -> Bool {
-        switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized:
-            return true
-        case .notDetermined:
-            return await withCheckedContinuation { continuation in
-                SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
-            }
-        default:
-            return false
-        }
+    func start(deliver: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
+        let node = engine.inputNode
+        let format = node.outputFormat(forBus: 0)
+        node.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in deliver(buffer) }
+        engine.prepare()
+        try engine.start()
+    }
+
+    func stop() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
 
-extension VoiceProblem: Error {}
+enum AudioFileFactory {
+    /// An AAC `.m4a` file that takes buffers in `format`, in the same channel
+    /// count and sample rate as the input, so nothing is converted on the audio thread.
+    static func makeFile(at url: URL, format: AVAudioFormat) throws -> AVAudioFile {
+        let channels = Int(format.channelCount)
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: format.sampleRate,
+            AVNumberOfChannelsKey: channels,
+            AVEncoderBitRateKey: 48_000 * channels,
+            AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue,
+        ]
+        return try AVAudioFile(forWriting: url, settings: settings, commonFormat: format.commonFormat, interleaved: format.isInterleaved)
+    }
+}
 
 /// The part of recording that runs on the audio thread. It is deliberately not
 /// main-actor isolated and guards its state with a lock.
@@ -415,11 +473,7 @@ final class CaptureSink: @unchecked Sendable {
         }
     }
 
-    func install(on node: AVAudioNode, format: AVAudioFormat) {
-        node.installTap(onBus: 0, bufferSize: 4096, format: format) { [self] buffer, _ in consume(buffer) }
-    }
-
-    private func consume(_ buffer: AVAudioPCMBuffer) {
+    func consume(_ buffer: AVAudioPCMBuffer) {
         let (file, request) = lock.withLock { (self.file, self.request) }
         var wroteNow = false
         var failedNow = false

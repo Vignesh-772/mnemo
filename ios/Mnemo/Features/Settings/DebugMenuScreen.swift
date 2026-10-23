@@ -24,8 +24,10 @@ struct DebugMenuScreen: View {
             Section {
                 TextField("Min build (iOS)", text: $minBuild)
                     .keyboardType(.numberPad)
+                    .accessibilityLabel("Min build (iOS)")
                 TextField("Recommended build (iOS)", text: $recommendedBuild)
                     .keyboardType(.numberPad)
+                    .accessibilityLabel("Recommended build (iOS)")
                 Picker("paywall_enabled", selection: $paywall) {
                     ForEach(PaywallChoice.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -79,6 +81,8 @@ struct DebugMenuScreen: View {
         .mnemoScreen()
         .mnemoTitle("Debug")
         .onAppear(perform: load)
+        // The forced-update screen can clear the overrides from underneath this one.
+        .onChange(of: app.settings.debugOverrides) { load() }
         .confirmationDialog("Crash the app now?", isPresented: $confirmCrash, titleVisibility: .visible) {
             Button("Crash now", role: .destructive) { app.firebase.crashNow() }
             Button("Cancel", role: .cancel) {}
@@ -93,6 +97,7 @@ struct DebugMenuScreen: View {
     }
 
     private func apply() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         app.settings.debugOverrides = DebugOverrides(
             minBuildIOS: Int(minBuild),
             recommendedBuildIOS: Int(recommendedBuild),

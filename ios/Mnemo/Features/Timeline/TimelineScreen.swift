@@ -57,15 +57,13 @@ struct TimelineScreen: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { app.session.write(startWithVoice: true) } label: {
-                        Label("Speak", systemImage: "mic.fill")
+                        Label("Speak", systemImage: "mic.fill").labelStyle(.iconOnly).minTouchTarget()
                     }
-                    .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
                     .popover(isPresented: $showCoachMark, arrowEdge: .top) { coachMark }
 
                     Button { app.session.write() } label: {
-                        Label("Write", systemImage: "square.and.pencil")
+                        Label("Write", systemImage: "square.and.pencil").labelStyle(.iconOnly).minTouchTarget()
                     }
-                    .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
                 }
             }
             .navigationDestination(for: EntryRoute.self) { EntryDetailView(entryID: $0.id) }
@@ -120,9 +118,11 @@ struct TimelineScreen: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 4, leading: Metrics.screenPadding, bottom: 4, trailing: Metrics.screenPadding))
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            // The app-wide tint would otherwise turn "destructive" brown.
                             Button(role: .destructive) { pendingDeletionID = entry.id } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .tint(.red)
                             starButton(for: entry)
                         }
                         .swipeActions(edge: .leading) { starButton(for: entry) }
@@ -166,14 +166,8 @@ struct TimelineScreen: View {
                 .font(theme.typography.body())
                 .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
-            Button { app.session.write() } label: {
-                Text("Start writing")
-                    .font(theme.typography.body(.body, size: 17, weight: .semibold))
-                    .padding(.horizontal, Metrics.unit * 3)
-                    .frame(minHeight: Metrics.minTouchTarget)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.roundedRectangle(radius: Metrics.chipRadius))
+            Button("Start writing") { app.session.write() }
+                .buttonStyle(.mnemoPrimaryCompact)
         }
         .padding(Metrics.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -186,7 +180,6 @@ struct TimelineScreen: View {
             .font(theme.typography.label)
             .padding(Metrics.unit * 2)
             .presentationCompactAdaptation(.popover)
-            .onDisappear { app.settings.coachMarkShown = true }
     }
 
     /// Shown once, right after onboarding is finished or skipped.
@@ -194,6 +187,9 @@ struct TimelineScreen: View {
         guard app.settings.onboardingCompleted, !app.settings.coachMarkShown, !showCoachMark else { return }
         try? await Task.sleep(for: .milliseconds(700))
         guard !app.settings.coachMarkShown else { return }
+        // Marked as shown the moment it appears, so quitting while it is up
+        // does not bring it back on the next launch.
+        app.settings.coachMarkShown = true
         showCoachMark = true
     }
 }
