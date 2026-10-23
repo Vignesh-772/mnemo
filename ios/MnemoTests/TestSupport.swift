@@ -125,3 +125,72 @@ func makeSettings(now: @escaping () -> Date = { TestCalendar.date(2026, 10, 24, 
     defaults.removePersistentDomain(forName: suite)
     return (SettingsStore(defaults: defaults, now: now), defaults)
 }
+
+/// A Drive stand-in that, like Drive, allows several files with one name, so the engine's
+/// "add the new blob, then the header, then remove the old blob" order is really exercised.
+actor FakeBackupStorage: BackupStorage {
+    struct Stored {
+        var id: String
+        var name: String
+        var data: Data
+        var modified: Date
+    }
+
+    private(set) var files: [Stored] = []
+    private(set) var uploads: [String] = []
+    private(set) var deletions: [String] = []
+    private var clock = Date(timeIntervalSince1970: 1_800_000_000)
+    private var counter = 0
+    private var failingName: String?
+
+    func list() async throws -> [RemoteFile] {
+        files.map {
+            RemoteFile(id: $0.id, name: $0.name, size: $0.data.count, sha256: BackupCrypto.sha256Hex($0.data), modifiedAt: $0.modified)
+        }
+    }
+
+    func download(_ file: RemoteFile) async throws -> Data {
+        guard let stored = files.first(where: { $0.id == file.id }) else { throw BackupError.noBackup }
+        return stored.data
+    }
+
+    func upload(name: String, data: Data, replacing existing: RemoteFile?) async throws -> RemoteFile {
+        if name == failingName { throw BackupError.network }
+        uploads.append(name)
+        clock.addTimeInterval(1)
+        if let existing, let index = files.firstIndex(where: { $0.id == existing.id }) {
+            files[index].data = data
+            files[index].modified = clock
+            return RemoteFile(id: existing.id, name: name, size: data.count, sha256: BackupCrypto.sha256Hex(data), modifiedAt: clock)
+        }
+        counter += 1
+        let stored = Stored(id: "file-\(counter)", name: name, data: data, modified: clock)
+        files.append(stored)
+        return RemoteFile(id: stored.id, name: name, size: data.count, sha256: BackupCrypto.sha256Hex(data), modifiedAt: clock)
+    }
+
+    func delete(_ file: RemoteFile) async throws {
+        deletions.append(file.name)
+        files.removeAll { $0.id == file.id }
+    }
+
+    // MARK: For tests
+
+    func names() -> [String] { files.map(\.name).sorted() }
+    func count(named name: String) -> Int { files.filter { $0.name == name }.count }
+    func data(named name: String) -> Data? { files.last(where: { $0.name == name })?.data }
+    func uploadCount(named name: String) -> Int { uploads.filter { $0 == name }.count }
+    func failUploads(named name: String?) { failingName = name }
+
+    /// Puts a file in place as if another install or an older app had written it.
+    func plant(name: String, data: Data) {
+        counter += 1
+        clock.addTimeInterval(1)
+        files.append(Stored(id: "file-\(counter)", name: name, data: data, modified: clock))
+    }
+
+    func damage(named name: String) {
+        guard let index = files.lastIndex(where: { $0.name == name }), !files[index].data.isEmpty else { return }
+        files[index].data[files[index].data.startIndex] ^= 0xFF
+    }
+}
