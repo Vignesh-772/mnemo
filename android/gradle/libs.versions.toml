@@ -26,6 +26,9 @@ playReview = "2.0.2"
 billing = "9.1.0"
 playServicesAds = "25.5.0"
 ump = "4.0.0"
+# Drive backup (M6): scheduled backups, and the Google authorization prompt for the drive.appdata scope.
+workManager = "2.12.0"
+playServicesAuth = "22.0.0"
 # 1.2.0+ are still alpha, so 1.1.0 is the latest stable.
 biometric = "1.1.0"
 junit = "4.13.2"
@@ -73,6 +76,8 @@ billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = 
 # M5: Google Mobile Ads and the consent SDK (UMP). Neither starts unless the ads policy allows it.
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playServicesAds" }
 ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
+androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "workManager" }
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 

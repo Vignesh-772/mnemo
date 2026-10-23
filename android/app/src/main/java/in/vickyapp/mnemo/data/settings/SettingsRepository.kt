@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import `in`.vickyapp.mnemo.domain.BackupFrequency
 import `in`.vickyapp.mnemo.domain.DebugOverrides
 import `in`.vickyapp.mnemo.domain.Entitlements
 import `in`.vickyapp.mnemo.domain.ThemeTrial
@@ -54,6 +55,16 @@ object SettingKeys {
     val EntitlementPro = booleanPreferencesKey("entitlement_pro")
     val EntitlementOwned = stringSetPreferencesKey("entitlement_owned")
     val EntitlementCheckedAt = longPreferencesKey("entitlement_checked_at")
+
+    // M6: the Drive backup (spec-pro-backup M6).
+    val BackupFrequency = stringPreferencesKey("backup_frequency")
+    val BackupWifiOnly = booleanPreferencesKey("backup_wifi_only")
+    val BackupIncludeAudio = booleanPreferencesKey("backup_include_audio")
+    val BackupLastAt = longPreferencesKey("backup_last_at")
+    val BackupLastSize = longPreferencesKey("backup_last_size")
+    val BackupLastFailureAt = longPreferencesKey("backup_last_failure_at")
+    val BackupAccountEmail = stringPreferencesKey("backup_account_email")
+    val BackupConnected = booleanPreferencesKey("backup_connected")
 }
 
 class SettingsRepository(
@@ -75,6 +86,26 @@ class SettingsRepository(
 
     suspend fun setDebugOverrides(overrides: DebugOverrides?) =
         set(SettingKeys.DebugOverrides, overrides?.encode())
+
+    /** A backup finished: remember when and how big, and forget an earlier failure, in one write. */
+    suspend fun recordBackupSuccess(at: Long, sizeBytes: Long) {
+        store.edit {
+            it[SettingKeys.BackupLastAt] = at
+            it[SettingKeys.BackupLastSize] = sizeBytes
+            it.remove(SettingKeys.BackupLastFailureAt)
+        }
+    }
+
+    suspend fun recordBackupFailure(at: Long) = set(SettingKeys.BackupLastFailureAt, at)
+
+    /** Connecting or disconnecting Google Drive. Only the account's email is kept, never a token. */
+    suspend fun setBackupAccount(connected: Boolean, email: String?) {
+        store.edit {
+            it[SettingKeys.BackupConnected] = connected
+            if (connected && email != null) it[SettingKeys.BackupAccountEmail] = email else it.remove(SettingKeys.BackupAccountEmail)
+            if (!connected) it.remove(SettingKeys.BackupLastFailureAt)
+        }
+    }
 
     /** Replaces the cached store answer in one write, so a reader never sees Pro with the old check time. */
     suspend fun saveEntitlements(entitlements: Entitlements) {
@@ -148,6 +179,14 @@ class SettingsRepository(
                 ownedProducts = this[SettingKeys.EntitlementOwned] ?: emptySet(),
                 checkedAt = this[SettingKeys.EntitlementCheckedAt],
             ),
+            backupFrequency = BackupFrequency.fromWire(this[SettingKeys.BackupFrequency]),
+            backupWifiOnly = this[SettingKeys.BackupWifiOnly] ?: defaults.backupWifiOnly,
+            backupIncludeAudio = this[SettingKeys.BackupIncludeAudio] ?: defaults.backupIncludeAudio,
+            backupLastAt = this[SettingKeys.BackupLastAt],
+            backupLastSizeBytes = this[SettingKeys.BackupLastSize],
+            backupLastFailureAt = this[SettingKeys.BackupLastFailureAt],
+            backupAccountEmail = this[SettingKeys.BackupAccountEmail],
+            backupConnected = this[SettingKeys.BackupConnected] ?: defaults.backupConnected,
         )
     }
 

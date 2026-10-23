@@ -9,6 +9,15 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import `in`.vickyapp.mnemo.backup.BackupController
+import `in`.vickyapp.mnemo.backup.BackupDiary
+import `in`.vickyapp.mnemo.backup.BackupError
+import `in`.vickyapp.mnemo.backup.BackupScheduler
+import `in`.vickyapp.mnemo.backup.BackupVault
+import `in`.vickyapp.mnemo.backup.DriveAuthorizer
+import `in`.vickyapp.mnemo.backup.DriveClient
+import `in`.vickyapp.mnemo.backup.WrappedFileVaultStore
+import `in`.vickyapp.mnemo.backup.isOnMeteredNetwork
 import `in`.vickyapp.mnemo.data.EntryRepository
 import `in`.vickyapp.mnemo.data.WallpaperStore
 import `in`.vickyapp.mnemo.data.audio.AudioStore
@@ -21,6 +30,7 @@ import `in`.vickyapp.mnemo.data.settings.SettingsRepository
 import `in`.vickyapp.mnemo.domain.AppearanceResolver
 import `in`.vickyapp.mnemo.domain.AppearanceState
 import `in`.vickyapp.mnemo.domain.Entitlements
+import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.RemoteValues
 import `in`.vickyapp.mnemo.location.LocationService
 import `in`.vickyapp.mnemo.platform.AppLockController
@@ -183,6 +193,34 @@ class AppContainer(private val app: Application) {
     ) { s, e, photoVersion, now -> resolveAppearance(s, e, photoVersion, now) }
         .stateIn(applicationScope, SharingStarted.Eagerly, null)
 
+    // ---- M6: end-to-end encrypted Google Drive backup ----
+
+    private val driveAuthorizer: DriveAuthorizer by lazy { DriveAuthorizer(app, settings) }
+
+    val backup: BackupController by lazy {
+        BackupController(
+            settings = settings,
+            diary = object : BackupDiary {
+                override suspend fun entries() = this@AppContainer.entries.all()
+
+                override suspend fun save(entries: List<Entry>) = this@AppContainer.entries.insertAll(entries)
+            },
+            audio = audioStore,
+            // The backup key lives beside the database key: wrapped by an Android Keystore key, in filesDir.
+            vaultStore = BackupVault(WrappedFileVaultStore(File(app.filesDir, "backup.vault"), KeystoreKeyWrapper(BACKUP_KEY_ALIAS))),
+            authorizer = driveAuthorizer,
+            driveStorage = { wifiOnly ->
+                DriveClient(driveAuthorizer, beforeRequest = { if (wifiOnly && isOnMeteredNetwork(app)) throw BackupError.WifiRequired })
+            },
+            debugFolder = File(app.filesDir, "backup-debug"),
+            clock = clock,
+            appVersion = BuildConfig.VERSION_NAME,
+            remindersAllowed = { notifier.canPost() },
+            onRestored = { applicationScope.launch(Dispatchers.IO) { reminders.rescheduleAll() } },
+            scope = applicationScope,
+        )
+    }
+
     val notifier = Notifier(app)
     val reminders: ReminderScheduler by lazy {
         ReminderScheduler(
@@ -241,16 +279,37 @@ class AppContainer(private val app: Application) {
             firebase.remoteConfig.fetchAndActivate()
             firebase.remoteConfig.startListening()
         }
+        // Spec M6: WorkManager's job follows the backup settings, the key and the Drive connection.
+        applicationScope.launch {
+            combine(settings.settings, backup.vault) { s, vault ->
+                BackupPlan(vault != null, s.backupConnected, s.backupFrequency, s.backupWifiOnly)
+            }.distinctUntilChanged().collect { plan ->
+                val s = settings.settings.first()
+                BackupScheduler.apply(app, plan.configured, plan.connected, plan.frequency, plan.wifiOnly, s.backupLastAt, clock.millis())
+            }
+        }
         // Spec M5.1: ask Play what the person holds at launch and each time the app comes to the front, and
         // again whenever Play says a purchase changed (for example a pending one was approved).
         applicationScope.launch { foregrounds.collect { entitlements.refresh() } }
         applicationScope.launch { billing.purchaseUpdates.collect { entitlements.refresh() } }
     }
 
+    private data class BackupPlan(
+        val configured: Boolean,
+        val connected: Boolean,
+        val frequency: `in`.vickyapp.mnemo.domain.BackupFrequency,
+        val wifiOnly: Boolean,
+    )
+
     /** Recordings are written to the cache first; a crash mid-recording leaves one behind. */
     private fun sweepScratchRecordings() {
         applicationScope.launch(Dispatchers.IO) {
             app.cacheDir.listFiles { f -> f.name.startsWith("rec-") && f.name.endsWith(".m4a") }?.forEach { it.delete() }
         }
+    }
+
+    private companion object {
+        /** The Keystore key that wraps the backup vault, next to `mnemo_db_key` which wraps the database key. */
+        const val BACKUP_KEY_ALIAS = "mnemo_backup_key"
     }
 }

@@ -1,5 +1,6 @@
 package `in`.vickyapp.mnemo.data.settings
 
+import `in`.vickyapp.mnemo.domain.BackupFrequency
 import `in`.vickyapp.mnemo.domain.DebugOverrides
 import `in`.vickyapp.mnemo.domain.Entitlements
 import `in`.vickyapp.mnemo.domain.ThemeTrial
@@ -46,6 +47,16 @@ data class AppSettings(
     val notificationSoundId: String? = null,
     /** M5: what the store last said, kept for offline use (trusted for 7 days, see [Entitlements.trusted]). */
     val cachedEntitlements: Entitlements = Entitlements.FREE,
+    // M6: the Drive backup. The key itself is in the Keystore-wrapped vault, never here.
+    val backupFrequency: BackupFrequency = BackupFrequency.DEFAULT,
+    val backupWifiOnly: Boolean = true,
+    val backupIncludeAudio: Boolean = true,
+    val backupLastAt: Long? = null,
+    val backupLastSizeBytes: Long? = null,
+    val backupLastFailureAt: Long? = null,
+    /** The Google account the backup was connected with, or null when not connected. Access tokens are never kept. */
+    val backupAccountEmail: String? = null,
+    val backupConnected: Boolean = false,
 ) {
     companion object {
         val DEFAULT_REMINDER_TIME: LocalTime = LocalTime.of(21, 0)
