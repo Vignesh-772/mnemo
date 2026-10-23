@@ -17,3 +17,48 @@
 | 24 Oct 03:31 | M5 Android | Pro, Theme Store, sounds, wallpapers and ads, test ids only. Play Billing behind an interface with a fake (`pro_monthly` base plan `monthly` with offer `trial-7d`, one-time `theme_*`; purchase, acknowledge, restore, entitlements cached 7 days, "Pro is not available yet" state), paywall, Pro gating of themes, 8 fonts, 8 wallpapers plus the person's own photo (system Photo Picker, copied app-private), 6 sounds on `reminders_<id>` channels and 30-min voice, Theme Store (Free, Pro, Exclusive) with the 24 h rewarded trial, Google Mobile Ads 25.5.0 + UMP 4.0.0 (native card after every `ads_feed_interval` entries, never first or last; UMP only when ads would show; ad privacy settings row where required). 226 unit tests pass, lint clean. Smoke test on an API 37 arm64 emulator: paywall unavailable state, Pretend Pro unlocks a Pro theme, font, wallpaper, own photo and sound (notification posted on `reminders_harp`), with ads_enabled on and grace 0 a test native ad shows in the Timeline and the test rewarded ad grants the 24 h trial. Not testable off Play: real purchases and the trial offer. ARM-only. Signed AAB versionCode 2 (16 MB) at `android/app/build/outputs/bundle/release/app-release.aab`, signer SHA-1 `81:39:1D:36:CA:25:F5:E1:60:35:B0:53:49:63:0D:2A:8A:82:80:15`. Store declarations updated (Ads yes, Advertising ID yes). |
 | 24 Oct 03:54 | M5 Play app content | Play App content updated for the ads build (versionCode 2): Ads = Yes; Advertising ID = Yes (Advertising or marketing). Data safety: added Approximate location and App interactions (collected and shared, required, not ephemeral) and AdMob sharing on Diagnostics and Device or other IDs, purposes Advertising or marketing, Analytics, Fraud prevention (AdMob's disclosure lists all three); existing crash log, diagnostics and device ID collected answers unchanged. Saved in Publishing overview, **not sent for review**. |
 | 24 Oct 04:11 | M6 Android | End-to-end encrypted Drive backup, matching iOS: platform crypto only (`SecretKeyFactory` PBKDF2WithHmacSHA256, AES/GCM/NoPadding with AAD, raw `Deflater`/`Inflater`), backup key wrapped by an Android Keystore key beside the DB key, Drive REST v3 over `HttpURLConnection` in `appDataFolder` (no PATCH, no Google API client library), Google authorization via `Identity.getAuthorizationClient` for `drive.appdata`, WorkManager periodic job (unmetered when Wi-Fi only, battery not low), Settings → Backup (password or 64-digit key, Daily/Weekly/Off, Wi-Fi only, include voice, last backup), restore from onboarding page 1 and Settings with lazy audio, another phone's backup never overwritten without confirmation, raw-key header `kdf {raw, 0, ""}`. 312 unit tests pass, lint clean, including the shared vectors (KEK, both unwrap modes, entries and audio decrypt, byte-identical re-encryption, wrong password rejected) and an engine run against a local Drive stand-in. Smoke test on an API 37 arm64 emulator: Backup screen, password validation, debug export then delete-all then import restored 30 entries, a wrong password wrote nothing, and the export decrypts in the Python reference; Google's sign-in prompt appears and cancelling is clean. Not verified: a real Drive round trip (the emulator has no Google account). Signed AAB versionCode 3 (16 MB, not uploaded) at `android/app/build/outputs/bundle/release/app-release.aab`, signer SHA-1 `81:39:1D:36:CA:25:F5:E1:60:35:B0:53:49:63:0D:2A:8A:82:80:15`. |
+| 24 Oct 04:10 | M6 Android + upload | Encrypted Drive backup on Android (312 unit tests, shared vectors pass, Android export decrypts in the Python reference). **versionCode 3 live on Play internal testing** (uploaded by API). Secrets repo pushed. Week 44%. |
+
+## Morning report (24 Oct)
+
+**Android: done and live.** Install from https://play.google.com/apps/internaltest/4701571495520576855 (signed in as vigneshsrinivasan772@gmail.com). versionCode 3 has everything through M6: onboarding, typed and voice notes with transcription, places, timeline, calendar, search, reminders and "On this day", app lock, themes, Crashlytics and Remote Config, forced and in-app updates, review prompt, Pro paywall and gating, the Theme Store, wallpapers, fonts and sounds, ads (test ids, off by default in Remote Config) and end-to-end encrypted Google Drive backup.
+
+**iOS: code done, upload tomorrow.** M2, M5 and M6 are built and tested on the simulator (366 tests). Record, reminders, purchases (StoreKit test config), ads (test ids) and backup format are smoke-tested; mic capture and a real Drive round trip need your iPhone.
+
+**Not started: M7** (server `mnemo` app for AI insights and receipt verification). It builds on cook's server work, which is still uncommitted in `chessmate-cook` and edits the same files.
+
+### Your steps
+1. **iOS upload**:
+   - Update macOS and install Xcode 26.
+   - Run `sudo xcodebuild -license accept && sudo xcodebuild -runFirstLaunch`.
+   - In App Store Connect → Users and Access → Integrations, click **Request Access** for the API. Then either create a Team key "mnemo-ci" (Admin) or sign in to Xcode with your Apple ID.
+   - Then `tools/ios_release.sh` archives and uploads to the TestFlight group "Owner".
+2. **Play payments**:
+   - Set up the Google Payments merchant account (Play Console → Monetize).
+   - Then create `pro_monthly` (base plan `monthly`, offer `trial-7d`) and `theme_vintage`, `theme_starlight`, `theme_watercolor` and `theme_notebook`.
+3. **Play listing**:
+   - Content rating (IARC asks for your email and terms).
+   - Store listing (title, descriptions, 512 icon, feature graphic, screenshots), category and contact details. Until then testers see a temporary name.
+4. **App Store**:
+   - EU trader status.
+   - The Paid Apps Agreement with banking and tax, then the "Mnemo Pro" subscription group and theme products.
+5. **AdMob**:
+   - Create the AdMob apps.
+   - Replace the test ids (Android `AdsConfig` plus the manifest; iOS `AdsConfig` plus `ios/project.yml`).
+   - Then set Remote Config `ads_enabled` to true.
+6. **Server (M7)**:
+   - Commit cook's server work.
+   - Then Mnemo's `/mnemo/v1` app can be built on it.
+   - Deploy only with your OK, because every deploy restarts carrom and cook.
+7. **Google sign-in**: the OAuth consent screen is in Testing, so only you can sign in and tokens expire after 7 days. Switch it to In production before a public release; `drive.appdata` is non-sensitive.
+8. **Confirm** `ITSAppUsesNonExemptEncryption = NO`, the privacy policy at https://mnemo-vickyapp.web.app/privacy, and `docs/store/declarations.md`.
+9. **Emulator `Pixel_9`**:
+   - Its emulator process is stuck; restart the Mac or kill it.
+   - Then run `adb shell settings delete global sys_storage_threshold_max_bytes` and the same for `sys_storage_threshold_percentage`.
+
+### Verify on real devices
+- Speech-to-text with real speech.
+- A Drive backup and restore round trip.
+- Play in-app update and review.
+- A Crashlytics test crash (Debug → Crash now).
+- Purchases, once the products exist.
