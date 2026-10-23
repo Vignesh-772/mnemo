@@ -97,6 +97,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: in.vickyapp.mnemo
         PRODUCT_NAME: Mnemo
+        # iPhone only for now. XcodeGen's own target default is iPhone and iPad, which
+        # the project-wide setting does not override; with iPad on, the portrait-only
+        # orientation list would fail App Store validation.
+        TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

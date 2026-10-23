@@ -382,6 +382,11 @@ final class PrivacyConfigurationTests: XCTestCase {
         }
     }
 
+    func testTheAppIsIPhoneOnlyBecauseItsOrientationListIsPortraitOnly() {
+        XCTAssertEqual(info["UIDeviceFamily"] as? [Int], [1], "With iPad enabled, a portrait-only app fails App Store validation")
+        XCTAssertEqual(info["UISupportedInterfaceOrientations"] as? [String], ["UIInterfaceOrientationPortrait"])
+    }
+
     func testTheAppIdentityMatchesSpecSection2() {
         XCTAssertEqual(Bundle(for: ThemeStore.self).bundleIdentifier, "in.vickyapp.mnemo")
         XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "1.0.0")

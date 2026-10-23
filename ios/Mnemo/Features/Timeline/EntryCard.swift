@@ -4,6 +4,7 @@ import SwiftUI
 /// mood, place, a mic icon when there is audio, and the star.
 struct EntryCard: View {
     @Environment(\.mnemo) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: Entry
 
     var body: some View {
@@ -31,7 +32,7 @@ struct EntryCard: View {
                 Text(entry.headline)
                     .font(theme.typography.cardTitle)
                     .foregroundStyle(theme.text)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             }
             if !entry.excerpt.isEmpty {
                 Text(entry.excerpt)

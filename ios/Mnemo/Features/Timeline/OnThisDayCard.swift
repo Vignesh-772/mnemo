@@ -4,6 +4,7 @@ import SwiftUI
 /// from earlier years (spec §4.2).
 struct OnThisDayCard: View {
     @Environment(\.mnemo) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entries: [Entry]
 
     var body: some View {
@@ -16,14 +17,18 @@ struct OnThisDayCard: View {
             .accessibilityAddTraits(.isHeader)
 
             ForEach(entries.prefix(2)) { entry in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // At accessibility sizes the year and the title no longer fit side by side.
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                layout {
                     Text(Self.yearsAgo(entry.entryDate))
                         .font(theme.typography.caption)
                         .foregroundStyle(theme.accent)
                     Text(entry.headline.isEmpty ? "Voice note" : entry.headline)
                         .font(theme.typography.body(.subheadline, size: 15))
                         .foregroundStyle(theme.text)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 }
             }
             if entries.count > 2 {
