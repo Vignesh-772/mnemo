@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adaptive icon background and splash colour, from shared-assets/icon (spec §7). -->
+    <color name="ic_launcher_background">#2F2A57</color>
+    <color name="window_background">#FBF7F1</color>
+</resources>

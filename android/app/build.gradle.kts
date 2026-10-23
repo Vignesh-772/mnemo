@@ -1,0 +1,176 @@
+import java.util.Properties
+import javax.inject.Inject
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.FileSystemOperations
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
+}
+
+// Firebase is optional at build time (spec §10): without google-services.json the
+// plugins are skipped and the app runs on a no-op FirebaseServices facade.
+val hasGoogleServices = file("google-services.json").exists()
+if (hasGoogleServices) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+}
+
+// The owner's upload key. Read here, never echoed; absent means an unsigned release.
+val keyProps = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+val releaseSigningReady = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+    .all { !keyProps.getProperty(it).isNullOrBlank() }
+
+android {
+    namespace = "in.vickyapp.mnemo"
+    // The current stable AndroidX line (Compose 1.12, core 1.19, lifecycle 2.11, navigation 2.10)
+    // refuses to compile against anything below API 37. targetSdk stays 36: compileSdk only
+    // widens the APIs visible at compile time, it changes no runtime behaviour.
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "in.vickyapp.mnemo"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = "1.0.0"
+        buildConfigField("boolean", "FIREBASE_ENABLED", hasGoogleServices.toString())
+    }
+
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = rootProject.file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (releaseSigningReady) signingConfigs.getByName("release") else null
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        // Versions are pinned to "latest stable" on purpose; these only nag about newer ones.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
+    sourceSets {
+        // Unit tests parse the real themes.json, the same file the app ships.
+        getByName("test").resources.srcDir("../../shared-assets")
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+/**
+ * Copies only the shared assets the app uses (themes, licences, the two bundled
+ * fonts) into the APK's assets, so shared-assets/ stays the single source of truth
+ * without the icon sources riding along.
+ */
+abstract class SyncSharedAssets : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystem: FileSystemOperations
+
+    @TaskAction
+    fun sync() {
+        fileSystem.sync {
+            from(source) { include("themes.json", "licenses.md", "fonts/*.ttf", "fonts/*-OFL.txt") }
+            into(output)
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val sync = tasks.register<SyncSharedAssets>(
+            "sync${variant.name.replaceFirstChar(Char::uppercase)}SharedAssets",
+        ) {
+            source.set(layout.projectDirectory.dir("../../shared-assets"))
+            output.set(layout.buildDirectory.dir("generated/sharedAssets/${variant.name}"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(sync, SyncSharedAssets::output)
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(platform(libs.firebase.bom))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.fragment)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.sqlite)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.biometric)
+
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.coroutines.play.services)
+    implementation(libs.kotlinx.serialization.json)
+
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.config)
+
+    implementation(libs.play.services.location)
+    implementation(libs.play.app.update.ktx)
+    implementation(libs.play.review.ktx)
+    implementation(libs.billing.ktx)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+}

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Equal to the table in spec §6. A missing or broken config must leave every feature
+     in this default, off state, so a unit test pins these values to RemoteValues. -->
+<defaultsMap>
+    <entry>
+        <key>min_version_android</key>
+        <value>0</value>
+    </entry>
+    <entry>
+        <key>recommended_version_android</key>
+        <value>0</value>
+    </entry>
+    <entry>
+        <key>min_build_ios</key>
+        <value>0</value>
+    </entry>
+    <entry>
+        <key>recommended_build_ios</key>
+        <value>0</value>
+    </entry>
+    <entry>
+        <key>update_message</key>
+        <value></value>
+    </entry>
+    <entry>
+        <key>review_min_entries</key>
+        <value>5</value>
+    </entry>
+    <entry>
+        <key>review_min_days</key>
+        <value>3</value>
+    </entry>
+    <entry>
+        <key>review_cooldown_days</key>
+        <value>60</value>
+    </entry>
+    <entry>
+        <key>paywall_enabled</key>
+        <value>false</value>
+    </entry>
+    <entry>
+        <key>ads_enabled</key>
+        <value>false</value>
+    </entry>
+    <entry>
+        <key>ads_feed_interval</key>
+        <value>8</value>
+    </entry>
+    <entry>
+        <key>ads_grace_days</key>
+        <value>3</value>
+    </entry>
+    <entry>
+        <key>insights_enabled</key>
+        <value>false</value>
+    </entry>
+    <entry>
+        <key>reminder_messages</key>
+        <value>["How was today? A line or two is enough.","What made you smile today?","Before the day fades, save a memory.","Tell Mnemo one thing you want to remember.","A quiet minute for today's story?"]</value>
+    </entry>
+</defaultsMap>
