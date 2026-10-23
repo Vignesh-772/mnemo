@@ -43,7 +43,7 @@
      "wallpaper": null, "sound": null},
     {"id": "sakura", "name": "Sakura", "tier": "pro", "productId": null,
      "font": {"display": "fraunces", "body": "nunito"},
-     "light": {"background": "#FFF7F9", "surface": "#FFFFFF", "surfaceVariant": "#FCEBF0", "primary": "#C25B7A", "onPrimary": "#FFFFFF", "text": "#2D2026", "textSecondary": "#7A5F69", "outline": "#F4DCE4", "accent": "#F3A6BE"},
+     "light": {"background": "#FFF7F9", "surface": "#FFFFFF", "surfaceVariant": "#FCEBF0", "primary": "#BE4B6E", "onPrimary": "#FFFFFF", "text": "#2D2026", "textSecondary": "#7A5F69", "outline": "#F4DCE4", "accent": "#F3A6BE"},
      "dark": {"background": "#1C1317", "surface": "#261B20", "surfaceVariant": "#33242B", "primary": "#F5B3C8", "onPrimary": "#4B1A2C", "text": "#F8EAF0", "textSecondary": "#C7AAB5", "outline": "#3F2D35", "accent": "#F8C6D6"},
      "wallpaper": null, "sound": null},
     {"id": "monsoon", "name": "Monsoon", "tier": "pro", "productId": null,
@@ -53,12 +53,12 @@
      "wallpaper": null, "sound": null},
     {"id": "sunset", "name": "Sunset", "tier": "pro", "productId": null,
      "font": {"display": "fraunces", "body": "system"},
-     "light": {"background": "#FFF8F2", "surface": "#FFFFFF", "surfaceVariant": "#FDEBDD", "primary": "#C4552D", "onPrimary": "#FFFFFF", "text": "#2E1F17", "textSecondary": "#7A5B4B", "outline": "#F5DCCB", "accent": "#F2A65A"},
+     "light": {"background": "#FFF8F2", "surface": "#FFFFFF", "surfaceVariant": "#FDEBDD", "primary": "#C0532C", "onPrimary": "#FFFFFF", "text": "#2E1F17", "textSecondary": "#7A5B4B", "outline": "#F5DCCB", "accent": "#F2A65A"},
      "dark": {"background": "#1C130F", "surface": "#261A15", "surfaceVariant": "#33231C", "primary": "#F7A37F", "onPrimary": "#4A1A08", "text": "#F9EAE1", "textSecondary": "#C8AA9B", "outline": "#3F2D25", "accent": "#F7C08A"},
      "wallpaper": null, "sound": null},
     {"id": "mint", "name": "Mint Tea", "tier": "pro", "productId": null,
      "font": {"display": "nunito", "body": "nunito"},
-     "light": {"background": "#F3FAF7", "surface": "#FFFFFF", "surfaceVariant": "#E2F3EC", "primary": "#2E8A6A", "onPrimary": "#FFFFFF", "text": "#172822", "textSecondary": "#4F6B61", "outline": "#D1E9DF", "accent": "#6FCF97"},
+     "light": {"background": "#F3FAF7", "surface": "#FFFFFF", "surfaceVariant": "#E2F3EC", "primary": "#2C8264", "onPrimary": "#FFFFFF", "text": "#172822", "textSecondary": "#4F6B61", "outline": "#D1E9DF", "accent": "#6FCF97"},
      "dark": {"background": "#0F1714", "surface": "#15211C", "surfaceVariant": "#1D2D27", "primary": "#86D9B5", "onPrimary": "#0B3527", "text": "#E0F2EA", "textSecondary": "#9CB9AE", "outline": "#263A33", "accent": "#9FE3BE"},
      "wallpaper": null, "sound": null}
   ]

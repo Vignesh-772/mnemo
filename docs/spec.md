@@ -378,6 +378,8 @@ Free, always, and never behind the paywall:
   - Use CryptoKit and CommonCrypto only. Info.plist sets
     `ITSAppUsesNonExemptEncryption = NO`.
 - **Location:** when-in-use only; coarse is enough. Never background location.
+  Naming a place sends the coordinates to the OS geocoder (Apple or Google),
+  which the privacy policy discloses. Mnemo's own code sends coordinates nowhere.
 - **iOS usage strings:**
   - Microphone: "Mnemo records your voice notes. Recordings stay on your phone."
   - Speech recognition: "Mnemo turns your voice notes into text, on your phone when possible."
