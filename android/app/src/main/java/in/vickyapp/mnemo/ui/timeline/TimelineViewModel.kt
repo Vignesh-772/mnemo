@@ -52,8 +52,12 @@ class TimelineViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settings.set(SettingKeys.CoachSpeakShown, true) }
     }
 
+    /** Reads the stored state rather than trusting the caller's copy, which a long-lived gesture callback may hold stale. */
     fun toggleStar(entry: Entry) {
-        viewModelScope.launch { entries.setStarred(entry.id, !entry.starred) }
+        viewModelScope.launch {
+            val current = entries.get(entry.id) ?: return@launch
+            entries.setStarred(current.id, !current.starred)
+        }
     }
 
     fun delete(entry: Entry) {

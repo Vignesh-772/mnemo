@@ -188,3 +188,39 @@ class SearchQueryTest {
         assertEquals("\"धन्यवाद*\"", SearchQuery.toMatch("धन्यवाद"))
     }
 }
+
+class PlaceNamesTest {
+    @Test
+    fun `house numbers are not place names`() {
+        assertFalse("15/7", PlaceNames.isUsable("15/7"))
+        assertFalse("12A", PlaceNames.isUsable("12A"))
+        assertFalse("digits only", PlaceNames.isUsable("42"))
+    }
+
+    @Test
+    fun `plus codes are not place names`() {
+        assertFalse("the geocoder's last resort for an unnamed spot", PlaceNames.isUsable("37JJ+GGW"))
+        assertFalse("a short code", PlaceNames.isUsable("7JJ+"))
+    }
+
+    @Test
+    fun `real names are kept, in any script`() {
+        assertTrue(PlaceNames.isUsable("Marina Beach"))
+        assertTrue(PlaceNames.isUsable("Cubbon Park"))
+        assertTrue(PlaceNames.isUsable("மெரினா கடற்கரை"))
+        assertTrue("a name that merely contains digits", PlaceNames.isUsable("Sector 21 Market"))
+    }
+
+    @Test
+    fun `blank and missing names are unusable`() {
+        assertFalse(PlaceNames.isUsable(null))
+        assertFalse(PlaceNames.isUsable("  "))
+    }
+
+    @Test
+    fun `picks the first usable candidate and never repeats the locality`() {
+        assertEquals("Marina Beach", PlaceNames.pick(listOf("15/7", "Marina Beach", "Mylapore"), "Chennai"))
+        assertEquals("Mylapore", PlaceNames.pick(listOf("Chennai", "37JJ+GGW", "Mylapore"), "Chennai"))
+        assertNull("nothing usable means no place name, the locality alone will show", PlaceNames.pick(listOf("15/7", "37JJ+GGW", null), "Chennai"))
+    }
+}

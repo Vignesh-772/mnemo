@@ -3,6 +3,9 @@ package `in`.vickyapp.mnemo.voice
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Carries the captured PCM to the speech recognizer through a file-descriptor pipe (spec §4.4).
@@ -14,7 +17,8 @@ import java.util.concurrent.LinkedBlockingQueue
  */
 internal class PcmPipe {
     private val queue = LinkedBlockingQueue<ByteArray>()
-    private val lock = Object()
+    private val lock = ReentrantLock()
+    private val sinkChanged = lock.newCondition()
     private var sink: OutputStream? = null
     @Volatile private var closed = false
 
@@ -37,13 +41,13 @@ internal class PcmPipe {
      * given, which is how a failed on-device recognizer is replaced without losing the opening words.
      */
     fun attach(stream: OutputStream?, replayRecent: Boolean = false) {
-        synchronized(lock) {
+        lock.withLock {
             sink?.let { runCatching { it.close() } }
             sink = stream
             pendingReplay = if (replayRecent && stream != null) history.toList() else null
             history.clear()
             historyBytes = 0
-            lock.notifyAll()
+            sinkChanged.signalAll()
         }
     }
 
@@ -57,8 +61,8 @@ internal class PcmPipe {
         while (true) {
             val chunk = queue.take()
             if (chunk === END) break
-            val (out, replay) = synchronized(lock) {
-                while (sink == null && !closed) lock.wait(WAIT_MS)
+            val (out, replay) = lock.withLock {
+                while (sink == null && !closed) sinkChanged.await(WAIT_MS, TimeUnit.MILLISECONDS)
                 val current = sink
                 val catchUp = pendingReplay
                 pendingReplay = null
@@ -71,7 +75,7 @@ internal class PcmPipe {
                 remember(chunk)
             } catch (_: IOException) {
                 // The recognizer closed its end. Capture goes on; this session just stops listening.
-                synchronized(lock) {
+                lock.withLock {
                     if (sink === out) {
                         runCatching { out.close() }
                         sink = null
@@ -83,7 +87,7 @@ internal class PcmPipe {
     }
 
     private fun remember(chunk: ByteArray) {
-        synchronized(lock) {
+        lock.withLock {
             history.addLast(chunk)
             historyBytes += chunk.size
             while (historyBytes > HISTORY_BYTES) historyBytes -= history.removeFirst().size

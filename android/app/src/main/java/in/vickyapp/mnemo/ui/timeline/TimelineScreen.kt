@@ -1,5 +1,6 @@
 package `in`.vickyapp.mnemo.ui.timeline
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,22 +31,26 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,6 +61,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import `in`.vickyapp.mnemo.R
 import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.domain.DayLabel
@@ -186,7 +195,7 @@ private fun SpeakFab(onSpeak: () -> Unit, showCoachMark: Boolean, onCoachMarkSho
     }
     LaunchedEffect(requested) { if (requested) tooltip.show() }
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(stringResource(R.string.coach_speak)) } },
         state = tooltip,
     ) {
@@ -265,7 +274,12 @@ private fun OnThisDayCard(memories: List<Entry>, thisYear: Int, onOpen: (String)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A card that can be swiped right to star and left to delete (spec §4.2). Either swipe is only a shortcut: the
+ * action fires once when the finger lifts past the threshold, and the card always springs back, because delete
+ * asks first. Written by hand rather than with SwipeToDismissBox, whose veto callback can fire repeatedly for one
+ * gesture and so cannot drive an action that toggles.
+ */
 @Composable
 private fun SwipeableEntry(
     entry: Entry,
@@ -274,46 +288,63 @@ private fun SwipeableEntry(
     onRequestDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val swipe = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> onToggleStar()
-                SwipeToDismissBoxValue.EndToStart -> onRequestDelete()
-                SwipeToDismissBoxValue.Settled -> Unit
-            }
-            // Always spring back: a swipe is a shortcut for the action, and delete asks first.
-            false
-        },
-    )
-    SwipeToDismissBox(
-        state = swipe,
-        modifier = modifier,
-        backgroundContent = {
-            val toStar = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-            val toDelete = swipe.dismissDirection == SwipeToDismissBoxValue.EndToStart
-            if (toStar || toDelete) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            if (toStar) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
-                            MaterialTheme.shapes.medium,
-                        )
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = if (toStar) Alignment.CenterStart else Alignment.CenterEnd,
-                ) {
-                    Icon(
-                        painterResource(if (toStar) R.drawable.ic_star_filled else R.drawable.ic_delete),
-                        contentDescription = null,
-                        tint = if (toStar) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+    val offset = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var width by remember { mutableIntStateOf(0) }
+    val latestToggleStar by rememberUpdatedState(onToggleStar)
+    val latestRequestDelete by rememberUpdatedState(onRequestDelete)
+
+    Box(modifier.onSizeChanged { width = it.width }) {
+        val toStar = offset.value > 0f
+        val toDelete = offset.value < 0f
+        if (toStar || toDelete) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        if (toStar) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+                        MaterialTheme.shapes.medium,
                     )
-                }
+                    .padding(horizontal = 24.dp),
+                contentAlignment = if (toStar) Alignment.CenterStart else Alignment.CenterEnd,
+            ) {
+                Icon(
+                    painterResource(if (toStar) R.drawable.ic_star_filled else R.drawable.ic_delete),
+                    contentDescription = null,
+                    tint = if (toStar) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
+                )
             }
-        },
-    ) {
-        EntryCard(entry, onClick, actions = EntryActions(onToggleStar, onRequestDelete))
+        }
+        Box(
+            Modifier
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            val travelled = offset.value
+                            val threshold = width * SWIPE_THRESHOLD
+                            scope.launch {
+                                when {
+                                    travelled > threshold -> latestToggleStar()
+                                    travelled < -threshold -> latestRequestDelete()
+                                }
+                                offset.animateTo(0f)
+                            }
+                        },
+                        onDragCancel = { scope.launch { offset.animateTo(0f) } },
+                    ) { change, dragAmount ->
+                        change.consume()
+                        scope.launch { offset.snapTo(offset.value + dragAmount) }
+                    }
+                },
+        ) {
+            EntryCard(entry, onClick, actions = EntryActions(onToggleStar, onRequestDelete))
+        }
     }
 }
+
+/** How far, as a share of the card's width, a swipe must travel before lifting the finger counts. */
+private const val SWIPE_THRESHOLD = 0.3f
 
 @Composable
 fun DeleteEntryDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {

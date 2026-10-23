@@ -15,6 +15,7 @@ import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import `in`.vickyapp.mnemo.domain.Place
+import `in`.vickyapp.mnemo.domain.PlaceNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
@@ -109,13 +110,8 @@ class LocationService(private val context: Context) {
         }.getOrNull()
     }
 
-    /** A feature name that is just a house number says nothing; prefer the street or neighbourhood then. */
-    private fun placeNameOf(address: Address): String? {
-        val candidates = listOf(address.featureName, address.thoroughfare, address.subLocality)
-        // Two letters in a row rules out "15/7" and "12A", which are house numbers, not names.
-        val word = Regex("\\p{L}{2,}")
-        return candidates.firstOrNull { !it.isNullOrBlank() && word.containsMatchIn(it) && it != address.locality }
-    }
+    private fun placeNameOf(address: Address): String? =
+        PlaceNames.pick(listOf(address.featureName, address.thoroughfare, address.subLocality), address.locality)
 
     private companion object {
         const val FIX_TIMEOUT_MS = 9_000L
