@@ -63,12 +63,6 @@ struct ThemeCatalog: Equatable {
         theme(id: Self.freeDefaultID) ?? freeThemes.first ?? Self.builtInPaper
     }
 
-    /// A theme that is unknown, or Pro-only, resolves to the free default.
-    func resolve(id: String) -> Theme {
-        if let theme = theme(id: id), theme.isFree { return theme }
-        return freeDefault
-    }
-
     // MARK: Loading
 
     private struct Raw: Decodable {
@@ -169,8 +163,10 @@ struct MnemoTheme: Equatable {
     let outline: Color
     let accent: Color
     let typography: Typography
+    /// The wallpaper behind the Timeline and the Editor, when there is one.
+    let wallpaper: Wallpaper?
 
-    init(theme: Theme, scheme: ColorScheme, fontID: String) {
+    init(theme: Theme, scheme: ColorScheme, fontID: String, wallpaper: Wallpaper? = nil) {
         let p = theme.palette(for: scheme)
         id = theme.id
         background = Color(hex: p.background)
@@ -183,6 +179,7 @@ struct MnemoTheme: Equatable {
         outline = Color(hex: p.outline)
         accent = Color(hex: p.accent)
         typography = Typography.resolve(theme: theme, fontID: fontID)
+        self.wallpaper = wallpaper
     }
 
     static let fallback = MnemoTheme(theme: ThemeCatalog.builtInPaper, scheme: .light, fontID: "system")
@@ -199,20 +196,117 @@ extension EnvironmentValues {
     }
 }
 
-/// Owns the catalogue and answers "which theme is on right now".
+/// Owns the catalogue and answers "which theme, font, wallpaper and sound are on right
+/// now", given what the person has chosen, bought and is trying.
 @MainActor @Observable
 final class ThemeStore {
     let catalog: ThemeCatalog
-    @ObservationIgnored private let settings: SettingsStore
 
-    init(settings: SettingsStore, catalog: ThemeCatalog = .loadBundled()) {
+    /// Bumped when a trial ends, so what shows the theme redraws.
+    private(set) var clock = Date()
+
+    @ObservationIgnored private let settings: SettingsStore
+    @ObservationIgnored private let entitlements: EntitlementStore
+    @ObservationIgnored private let wallpapers: WallpaperStore
+    @ObservationIgnored private var expiryTimer: Task<Void, Never>?
+
+    init(
+        settings: SettingsStore,
+        entitlements: EntitlementStore,
+        wallpapers: WallpaperStore,
+        catalog: ThemeCatalog = .loadBundled()
+    ) {
         self.settings = settings
+        self.entitlements = entitlements
+        self.wallpapers = wallpapers
         self.catalog = catalog
+        refreshClock()
     }
 
-    var current: Theme { catalog.resolve(id: settings.themeID) }
+    // MARK: Which theme
+
+    /// The theme on screen: an active trial, else the selection.
+    var current: Theme {
+        _ = clock
+        return ThemeSelection.effectiveTheme(
+            selectedID: settings.themeID, trial: settings.themeTrial,
+            entitlements: entitlements.entitlements, catalog: catalog, now: Date()
+        )
+    }
+
+    /// The theme the person chose, as long as they can still have it. This is what the
+    /// app returns to when a trial ends.
+    var selected: Theme {
+        ThemeSelection.effectiveTheme(
+            selectedID: settings.themeID, trial: nil,
+            entitlements: entitlements.entitlements, catalog: catalog, now: Date()
+        )
+    }
+
+    var activeTrial: ThemeTrial? {
+        _ = clock
+        guard let trial = settings.themeTrial, trial.isActive(at: Date()) else { return nil }
+        return trial
+    }
+
+    func isUnlocked(_ theme: Theme) -> Bool {
+        ProGate.isThemeUnlocked(theme, entitlements: entitlements.entitlements)
+    }
+
+    /// Applies an unlocked theme and ends any trial.
+    func select(_ theme: Theme) {
+        guard isUnlocked(theme) else { return }
+        settings.themeID = theme.id
+        settings.themeTrial = nil
+        refreshClock()
+    }
+
+    func startTrial(for theme: Theme) {
+        settings.themeTrial = ThemeTrial.start(themeID: theme.id, now: Date())
+        refreshClock()
+    }
+
+    /// Ends an expired trial and schedules the redraw for the moment a running one ends.
+    func refreshClock() {
+        clock = Date()
+        expiryTimer?.cancel()
+        guard let trial = settings.themeTrial else { return }
+        guard trial.isActive(at: clock) else {
+            settings.themeTrial = nil
+            return
+        }
+        let wait = trial.until.timeIntervalSince(clock) + 0.25
+        expiryTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            self?.refreshClock()
+        }
+    }
+
+    // MARK: Font, wallpaper, sound
+
+    /// The journal font in force: a font that needs Pro is ignored without it.
+    var effectiveFontID: String {
+        ProGate.isFontUnlocked(settings.fontID, isPro: entitlements.isPro) ? settings.fontID : "system"
+    }
+
+    var effectiveWallpaper: Wallpaper? {
+        WallpaperPolicy.resolve(
+            stored: settings.wallpaperID, theme: current,
+            isPro: entitlements.isPro, hasCustomPhoto: wallpapers.hasPhoto
+        )
+    }
+
+    /// The reminder sound. A trial theme is not owned, so it brings no sound; the
+    /// selection does.
+    var effectiveSoundID: String {
+        SoundPolicy.effectiveSound(
+            stored: settings.notificationSoundID, theme: selected,
+            entitlements: entitlements.entitlements, catalog: catalog
+        )
+    }
 
     func resolved(for scheme: ColorScheme) -> MnemoTheme {
-        MnemoTheme(theme: current, scheme: scheme, fontID: settings.fontID)
+        MnemoTheme(theme: current, scheme: scheme, fontID: effectiveFontID, wallpaper: effectiveWallpaper)
     }
 }

@@ -24,6 +24,9 @@ final class ConfigStore {
         if let value = overrides.minBuildIOS { next.minBuildIOS = value }
         if let value = overrides.recommendedBuildIOS { next.recommendedBuildIOS = value }
         if let value = overrides.paywallEnabled { next.paywallEnabled = value }
+        if let value = overrides.adsEnabled { next.adsEnabled = value }
+        if let value = overrides.adsGraceDays { next.adsGraceDays = value }
+        if let value = overrides.adsFeedInterval { next.adsFeedInterval = value }
         #endif
         config = next
     }

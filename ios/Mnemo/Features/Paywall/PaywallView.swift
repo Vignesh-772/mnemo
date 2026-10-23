@@ -1,55 +1,18 @@
 import SwiftUI
 
-/// The paywall as a placeholder until M5: the benefits from spec §8 and a
-/// disabled call to action.
-struct PaywallView: View {
+/// The paywall while `paywall_enabled` is off: the benefits from spec §8 and a disabled
+/// call to action. The real paywall is `PaywallView`.
+struct PaywallPlaceholderView: View {
     @Environment(\.mnemo) private var theme
     @Environment(\.dismiss) private var dismiss
-
-    private struct Benefit: Identifiable {
-        let id = UUID()
-        let symbol: String
-        let title: String
-        let detail: String
-    }
-
-    private let benefits = [
-        Benefit(symbol: "paintpalette", title: "Personalize", detail: "Pro themes, journal fonts, wallpapers and notification sounds."),
-        Benefit(symbol: "nosign", title: "No ads", detail: "Nothing between you and your memories."),
-        Benefit(symbol: "sparkles", title: "AI Memory Insights", detail: "Important moments, plus weekly and yearly recaps."),
-        Benefit(symbol: "mic.fill", title: "Long voice notes", detail: "Record up to 30 minutes at a time."),
-        Benefit(symbol: "map", title: "More ways to look back", detail: "A places map, a PDF memory book and custom app icons."),
-    ]
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.unit * 3) {
                     hero
-                    VStack(alignment: .leading, spacing: Metrics.unit * 2) {
-                        ForEach(benefits) { benefit in
-                            HStack(alignment: .top, spacing: Metrics.unit * 1.5) {
-                                Image(systemName: benefit.symbol)
-                                    .font(.title3)
-                                    .foregroundStyle(theme.accent)
-                                    .frame(width: 32)
-                                    .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(benefit.title).font(theme.typography.cardTitle)
-                                    Text(benefit.detail).font(theme.typography.label).foregroundStyle(theme.textSecondary)
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Always free").font(theme.typography.label.weight(.semibold))
-                        Text("Writing, voice with transcription, location and the timeline. One daily reminder, app lock, backup and restore, text export, and the accessibility font.")
-                            .font(theme.typography.caption)
-                            .foregroundStyle(theme.textSecondary)
-                    }
-                    .mnemoCard()
+                    ProBenefitsList()
+                    AlwaysFreeNote()
 
                     Button("Start 7-day free trial · coming soon") {}
                         .buttonStyle(.mnemoPrimary)

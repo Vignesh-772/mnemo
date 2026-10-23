@@ -13,7 +13,7 @@ protocol NotificationScheduling {
     func authorizationStatus() async -> UNAuthorizationStatus
     func pending() async -> [PendingNotificationSummary]
     func remove(identifiers: [String])
-    func add(_ notification: PlannedNotification, calendar: Calendar) async
+    func add(_ notification: PlannedNotification, calendar: Calendar, soundFile: String) async
 }
 
 struct SystemNotificationScheduler: NotificationScheduling {
@@ -38,11 +38,11 @@ struct SystemNotificationScheduler: NotificationScheduling {
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
     }
 
-    func add(_ notification: PlannedNotification, calendar: Calendar) async {
+    func add(_ notification: PlannedNotification, calendar: Calendar, soundFile: String) async {
         let content = UNMutableNotificationContent()
         content.title = notification.title
         content.body = notification.body
-        content.sound = .default
+        content.sound = UNNotificationSound(named: UNNotificationSoundName(soundFile))
         content.userInfo = ["kind": notification.kind == .dailyReminder ? "reminder" : "onthisday", "day": notification.day]
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: notification.fireDate)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
@@ -61,6 +61,7 @@ final class ReminderService {
     private let repository: EntryRepository
     private let now: () -> Date
     private let calendar: () -> Calendar
+    private let soundID: () -> String
 
     private var isPlanning = false
     private var planAgain = false
@@ -71,7 +72,8 @@ final class ReminderService {
         configStore: ConfigStore,
         repository: EntryRepository,
         now: @escaping () -> Date = Date.init,
-        calendar: @escaping () -> Calendar = { .current }
+        calendar: @escaping () -> Calendar = { .current },
+        soundID: @escaping () -> String = { ProGate.freeSoundID }
     ) {
         self.scheduler = scheduler
         self.settings = settings
@@ -79,6 +81,7 @@ final class ReminderService {
         self.repository = repository
         self.now = now
         self.calendar = calendar
+        self.soundID = soundID
     }
 
     func requestAuthorization() async -> Bool {
@@ -137,8 +140,9 @@ final class ReminderService {
             entryCountByDay: repository.entryCountByDay(),
             messages: configStore.config.reminderMessages
         ))
+        let soundFile = SoundPolicy.fileName(for: soundID())
         for notification in plan {
-            await scheduler.add(notification, calendar: calendar)
+            await scheduler.add(notification, calendar: calendar, soundFile: soundFile)
         }
     }
 }

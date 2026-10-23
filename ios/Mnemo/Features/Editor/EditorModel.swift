@@ -104,11 +104,12 @@ final class EditorModel {
 
     // MARK: Voice
 
-    func makeRecorder(settings: SettingsStore) -> VoiceRecorder {
+    func makeRecorder(settings: SettingsStore, isPro: Bool = false) -> VoiceRecorder {
         let recorder = VoiceRecorder(
             audioStore: repository.audio,
             localeIdentifier: settings.voiceLocaleIdentifier,
-            keepAudio: settings.keepAudioDefault
+            keepAudio: settings.keepAudioDefault,
+            maxDuration: ProGate.recordingLimit(isPro: isPro)
         )
         recorder.onFinished = { [weak self] capture in self?.apply(capture) }
         return recorder

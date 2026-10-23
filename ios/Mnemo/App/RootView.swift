@@ -13,6 +13,7 @@ struct RootView: View {
 
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.requestReview) private var requestReview
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showOnboarding: Bool
     @State private var tab = AppTab.timeline
 
@@ -68,12 +69,10 @@ struct RootView: View {
                 .tint(theme.primary)
         }
         .sheet(item: $session.proPrompt) { _ in
-            Group {
-                if container.config.config.paywallEnabled { PaywallView() } else { ProComingSoonSheet() }
-            }
-            .environment(container)
-            .environment(\.mnemo, theme)
-            .tint(theme.primary)
+            ProUnlockView()
+                .environment(container)
+                .environment(\.mnemo, theme)
+                .tint(theme.primary)
         }
         .alert("A new version of Mnemo is available", isPresented: Binding(
             get: { container.updates.shouldShowSoftPrompt && !container.lock.isLocked },
@@ -93,9 +92,19 @@ struct RootView: View {
                 UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
             }
         }
+        .task(id: showOnboarding || session.forceOnboarding) { startAdsIfAllowed() }
+        .onChange(of: container.config.config) { startAdsIfAllowed() }
+        .onChange(of: container.entitlements.isPro) { startAdsIfAllowed() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { startAdsIfAllowed() } }
         .onChange(of: container.review.requestToken) { requestReview() }
         .onChange(of: NotificationRouter.shared.pendingAction) { _, action in handle(action) }
         .task { handle(NotificationRouter.shared.pendingAction) }
+    }
+
+    /// Ads and the consent flow start only after the onboarding gate, never during it.
+    private func startAdsIfAllowed() {
+        guard !showOnboarding, !container.session.forceOnboarding else { return }
+        container.ads.start()
     }
 
     /// A tapped notification: a reminder opens a new entry, "On this day" the timeline.

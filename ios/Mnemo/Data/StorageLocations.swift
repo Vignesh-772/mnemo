@@ -8,6 +8,8 @@ struct StorageLocations {
 
     var storeURL: URL { root.appendingPathComponent("Mnemo.store") }
     var audioDirectory: URL { root.appendingPathComponent("audio", isDirectory: true) }
+    /// The person's own wallpaper photo (M5), kept private like the audio.
+    var wallpaperDirectory: URL { root.appendingPathComponent("wallpaper", isDirectory: true) }
 
     static func applicationSupport(fileManager: FileManager = .default) throws -> StorageLocations {
         let support = try fileManager.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -18,6 +20,7 @@ struct StorageLocations {
     /// call on every launch.
     func prepare(fileManager: FileManager = .default) throws {
         try fileManager.createDirectory(at: audioDirectory, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: wallpaperDirectory, withIntermediateDirectories: true)
         // A flag on the folder covers everything inside it, now and later.
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
@@ -25,6 +28,7 @@ struct StorageLocations {
         try folder.setResourceValues(values)
         protect(root, fileManager: fileManager)
         protect(audioDirectory, fileManager: fileManager)
+        protect(wallpaperDirectory, fileManager: fileManager)
     }
 
     /// The store's files appear after the container opens (and the -wal and -shm

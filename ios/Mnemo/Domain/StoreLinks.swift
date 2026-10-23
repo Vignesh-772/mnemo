@@ -4,6 +4,10 @@ enum StoreLinks {
     /// The final URL comes from M3; it lives here and nowhere else.
     static let privacyPolicy = URL(string: "https://mnemo-vickyapp.web.app/privacy")!
 
+    /// The paywall's terms link. Mnemo has no terms of its own, so it points at Apple's
+    /// standard licensed-application agreement, which covers auto-renewing subscriptions.
+    static let termsOfService = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+
     private static let appName = "Mnemo"
 
     /// Opens the App Store listing, or App Store search while the app has no id yet.

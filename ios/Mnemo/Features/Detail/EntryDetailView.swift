@@ -38,7 +38,7 @@ private struct EntryDetailContent: View {
                 }
                 if !entry.body.isEmpty {
                     Text(entry.body)
-                        .font(theme.typography.body())
+                        .font(theme.typography.journalBody())
                         .lineSpacing(5)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

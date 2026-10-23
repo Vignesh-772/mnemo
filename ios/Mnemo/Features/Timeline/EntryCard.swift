@@ -36,7 +36,7 @@ struct EntryCard: View {
             }
             if !entry.excerpt.isEmpty {
                 Text(entry.excerpt)
-                    .font(theme.typography.body(.subheadline, size: 15))
+                    .font(theme.typography.journalBody(.subheadline, size: 15))
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(2)
             }

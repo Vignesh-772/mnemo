@@ -26,10 +26,19 @@ final class ThemeCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.freeDefault.id, "paper")
     }
 
-    func testFourFreeThemesAndTheRestPro() {
+    func testFourFreeEightProAndFourExclusiveThemes() {
         XCTAssertEqual(Set(catalog.freeThemes.map(\.id)), ["paper", "ink", "sage", "dusk"], "The free set is Paper, Ink, Sage and Dusk")
-        for theme in catalog.themes where !theme.isFree {
-            XCTAssertEqual(theme.tier, .pro, "\(theme.id) should be a Pro theme")
+        XCTAssertEqual(catalog.themes.filter { $0.tier == .pro }.count, 8, "Eight Pro themes")
+        XCTAssertEqual(Set(catalog.themes.filter { $0.tier == .paid }.map(\.id)), ["vintage", "starlight", "watercolor", "notebook"], "Four exclusives")
+    }
+
+    func testEveryExclusiveThemeHasAProductAWallpaperAndASound() {
+        for theme in catalog.themes where theme.tier == .paid {
+            XCTAssertEqual(theme.productId, "theme_\(theme.id)", "\(theme.id): the Play product id")
+            XCTAssertNotNil(theme.wallpaper, "\(theme.id) ships with a wallpaper")
+            XCTAssertNotNil(theme.sound, "\(theme.id) ships with a sound")
+            XCTAssertTrue(WallpaperPolicy.bundledIDs.contains(theme.wallpaper ?? ""), "\(theme.id) names a wallpaper that exists")
+            XCTAssertTrue(ProGate.allSoundIDs.contains(theme.sound ?? ""), "\(theme.id) names a sound that exists")
         }
     }
 
@@ -67,18 +76,19 @@ final class ThemeCatalogTests: XCTestCase {
         for theme in catalog.themes {
             for (mode, p) in [("light", theme.light), ("dark", theme.dark)] {
                 let ratio = Contrast.ratio(p.onPrimary, p.primary) ?? 0
-                // Free themes ship to everyone, so they meet the 4.5 bar. Button
-                // labels are bold 17 pt ("large text"), which needs 3.0.
-                let required = theme.isFree ? 4.5 : 3.0
-                XCTAssertGreaterThanOrEqual(ratio, required, "\(theme.id) \(mode): onPrimary on primary is \(ratio)")
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(theme.id) \(mode): onPrimary on primary is \(ratio)")
             }
         }
     }
 
-    func testAProThemeIsNeverResolvedForSelection() {
-        XCTAssertEqual(catalog.resolve(id: "rose").id, "paper", "A stored Pro theme falls back to the free default")
-        XCTAssertEqual(catalog.resolve(id: "no-such-theme").id, "paper", "An unknown id falls back too")
-        XCTAssertEqual(catalog.resolve(id: "ink").id, "ink", "A free theme resolves to itself")
+    func testWithoutProAStoredProThemeFallsBackToTheFreeDefault() {
+        func shown(_ id: String) -> String {
+            ThemeSelection.effectiveTheme(selectedID: id, trial: nil, entitlements: .free, catalog: catalog, now: Date()).id
+        }
+        XCTAssertEqual(shown("rose"), "paper", "A stored Pro theme falls back to the free default")
+        XCTAssertEqual(shown("vintage"), "paper", "So does an exclusive that is not owned")
+        XCTAssertEqual(shown("no-such-theme"), "paper", "An unknown id falls back too")
+        XCTAssertEqual(shown("ink"), "ink", "A free theme resolves to itself")
     }
 
     func testOneBrokenThemeDoesNotDiscardTheOthers() throws {
@@ -121,9 +131,10 @@ final class TypographyTests: XCTestCase {
     private let paper = ThemeCatalog.builtInPaper
 
     func testFontsThatAreNotBundledFallBackToTheSystemFont() {
-        XCTAssertEqual(FontCatalog.resolvedID("fraunces"), "system", "Pro fonts are not bundled in the core build")
-        XCTAssertEqual(FontCatalog.resolvedID("lora"), "lora", "Lora is bundled")
-        XCTAssertEqual(FontCatalog.resolvedID("atkinson"), "atkinson", "Atkinson Hyperlegible is bundled")
+        XCTAssertEqual(FontCatalog.resolvedID("papyrus"), "system", "An id the build does not ship falls back to the system font")
+        for id in ["lora", "atkinson", "fraunces", "literata", "ebgaramond", "courierprime", "nunito", "caveat", "kalam", "patrickhand"] {
+            XCTAssertEqual(FontCatalog.resolvedID(id), id, "\(id) is bundled")
+        }
     }
 
     func testTheAccessibilityFontReplacesBothTypefaces() {
@@ -138,9 +149,18 @@ final class TypographyTests: XCTestCase {
         XCTAssertEqual(typography.bodyID, "system", "Body text uses the theme's body font (system by default)")
     }
 
-    func testAProFontSettingNeverTakesEffectInTheCoreBuild() {
-        let typography = Typography.resolve(theme: paper, fontID: "fraunces")
-        XCTAssertEqual(typography.displayID, "lora", "A locked font id must not change the theme's fonts")
+    func testAJournalFontChangesWhatIsWrittenAndLeavesTheChromeAlone() {
+        let typography = Typography.resolve(theme: paper, fontID: "caveat")
+        XCTAssertEqual(typography.journalDisplayID, "caveat", "Entry titles use the journal font")
+        XCTAssertEqual(typography.journalBodyID, "caveat", "Entry text uses the journal font")
+        XCTAssertEqual(typography.displayID, "lora", "Headings keep the theme's display font")
+        XCTAssertEqual(typography.bodyID, "system", "Labels keep the theme's body font")
+    }
+
+    func testAnUnknownFontSettingChangesNothing() {
+        let typography = Typography.resolve(theme: paper, fontID: "papyrus")
+        XCTAssertEqual(typography.journalDisplayID, "lora")
+        XCTAssertEqual(typography.journalBodyID, "system")
     }
 
     func testBundledFontFilesRegisterAndResolveByTheirPostScriptNames() {
@@ -148,8 +168,8 @@ final class TypographyTests: XCTestCase {
         // The app registers fonts at launch, so a second call reports zero; either
         // way the faces must be available by name.
         _ = registered
-        for name in ["Lora-Regular", "Lora-Regular_SemiBold", "AtkinsonHyperlegible-Regular", "AtkinsonHyperlegible-Bold"] {
-            XCTAssertNotNil(UIFont(name: name, size: 17), "\(name) should be registered from the bundled .ttf")
+        for name in FontCatalog.allFaceNames {
+            XCTAssertNotNil(UIFont(name: name, size: 17), "\(name) should be registered from a bundled .ttf")
         }
     }
 }

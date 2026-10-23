@@ -24,8 +24,23 @@ struct DebugOverrides: Codable, Equatable {
     var minBuildIOS: Int?
     var recommendedBuildIOS: Int?
     var paywallEnabled: Bool?
+    var adsEnabled: Bool?
+    var adsGraceDays: Int?
+    var adsFeedInterval: Int?
 
-    var isEmpty: Bool { minBuildIOS == nil && recommendedBuildIOS == nil && paywallEnabled == nil }
+    init(
+        minBuildIOS: Int? = nil, recommendedBuildIOS: Int? = nil, paywallEnabled: Bool? = nil,
+        adsEnabled: Bool? = nil, adsGraceDays: Int? = nil, adsFeedInterval: Int? = nil
+    ) {
+        self.minBuildIOS = minBuildIOS
+        self.recommendedBuildIOS = recommendedBuildIOS
+        self.paywallEnabled = paywallEnabled
+        self.adsEnabled = adsEnabled
+        self.adsGraceDays = adsGraceDays
+        self.adsFeedInterval = adsFeedInterval
+    }
+
+    var isEmpty: Bool { self == DebugOverrides() }
 }
 
 /// The settings of spec §3, backed by `UserDefaults` under the spec's key names.
@@ -52,6 +67,13 @@ final class SettingsStore {
         static let debugOverrides = "debug_overrides"
         // Not in spec §3: the coach mark is shown once, after onboarding.
         static let coachMarkShown = "coach_mark_shown"
+        // M5 (spec-pro-backup M5.4): a 24-hour theme try-out earned with a rewarded ad.
+        static let themeTrialUntil = "theme_trial_until"
+        static let themeTrialID = "theme_trial_id"
+        // M5 choices that follow from M5.2: a wallpaper (nil follows the theme) and a
+        // reminder sound (nil follows the theme, then the chime).
+        static let wallpaperID = "wallpaper_id"
+        static let notificationSoundID = "notification_sound_id"
     }
 
     static let defaultReminderTime = TimeOfDay(hour: 21, minute: 0)
@@ -73,6 +95,32 @@ final class SettingsStore {
     var fontID: String { didSet { defaults.set(fontID, forKey: Key.fontID) } }
     var crashReportsEnabled: Bool { didSet { defaults.set(crashReportsEnabled, forKey: Key.crashReportsEnabled) } }
     var coachMarkShown: Bool { didSet { defaults.set(coachMarkShown, forKey: Key.coachMarkShown) } }
+
+    var themeTrialID: String? {
+        didSet { Self.store(themeTrialID, forKey: Key.themeTrialID, in: defaults) }
+    }
+
+    var themeTrialUntil: Date? {
+        didSet { Self.store(themeTrialUntil, forKey: Key.themeTrialUntil, in: defaults) }
+    }
+
+    /// nil follows the theme; `"none"`, `"custom"` or a bundled wallpaper id otherwise.
+    var wallpaperID: String? {
+        didSet { Self.store(wallpaperID, forKey: Key.wallpaperID, in: defaults) }
+    }
+
+    /// nil follows the theme's own sound, then the chime.
+    var notificationSoundID: String? {
+        didSet { Self.store(notificationSoundID, forKey: Key.notificationSoundID, in: defaults) }
+    }
+
+    var themeTrial: ThemeTrial? {
+        get { ThemeTrial(themeID: themeTrialID, until: themeTrialUntil) }
+        set {
+            themeTrialID = newValue?.themeID
+            themeTrialUntil = newValue?.until
+        }
+    }
 
     /// nil means "the device language"; see `voiceLocaleIdentifier`.
     var voiceLocale: String? {
@@ -118,6 +166,10 @@ final class SettingsStore {
         fontID = defaults.string(forKey: Key.fontID) ?? "system"
         crashReportsEnabled = defaults.object(forKey: Key.crashReportsEnabled) as? Bool ?? true
         coachMarkShown = defaults.bool(forKey: Key.coachMarkShown)
+        themeTrialID = defaults.string(forKey: Key.themeTrialID)
+        themeTrialUntil = Self.load(Key.themeTrialUntil, from: defaults)
+        wallpaperID = defaults.string(forKey: Key.wallpaperID)
+        notificationSoundID = defaults.string(forKey: Key.notificationSoundID)
         voiceLocale = defaults.string(forKey: Key.voiceLocale)
         reviewLastPromptAt = Self.load(Key.reviewLastPromptAt, from: defaults)
         updateSoftPromptAt = Self.load(Key.updateSoftPromptAt, from: defaults)
@@ -136,6 +188,10 @@ final class SettingsStore {
     /// The recognizer language: the person's choice, else the device language.
     var voiceLocaleIdentifier: String {
         voiceLocale ?? Locale.current.identifier.replacingOccurrences(of: "_", with: "-")
+    }
+
+    private static func store(_ text: String?, forKey key: String, in defaults: UserDefaults) {
+        if let text { defaults.set(text, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
 
     private static func store(_ date: Date?, forKey key: String, in defaults: UserDefaults) {

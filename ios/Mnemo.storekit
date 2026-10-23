@@ -1,0 +1,113 @@
+{
+  "identifier": "5C1D0A6E",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6741000001",
+      "localizations": [
+        {
+          "description": "An exclusive theme: kraft paper, a typewriter font and a piano reminder.",
+          "displayName": "Vintage Letter",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "in.vickyapp.mnemo.theme_vintage",
+      "referenceName": "Vintage Letter theme",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6741000002",
+      "localizations": [
+        {
+          "description": "An exclusive theme: a starry night, a gentle serif and a wind reminder.",
+          "displayName": "Starlight",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "in.vickyapp.mnemo.theme_starlight",
+      "referenceName": "Starlight theme",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6741000003",
+      "localizations": [
+        {
+          "description": "An exclusive theme: soft watercolor, handwriting and a harp reminder.",
+          "displayName": "Watercolor",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "in.vickyapp.mnemo.theme_watercolor",
+      "referenceName": "Watercolor theme",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6741000004",
+      "localizations": [
+        {
+          "description": "An exclusive theme: ruled pages, a handwritten font and a chime reminder.",
+          "displayName": "Lined Notebook",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "in.vickyapp.mnemo.theme_notebook",
+      "referenceName": "Lined Notebook theme",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6826364676",
+    "_developerTeamID": "J52ZSQ2DD2",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storeKitErrors": [],
+    "_storefront": "USA"
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21500001",
+      "localizations": [],
+      "name": "Mnemo Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6741000010",
+          "introductoryOffer": {
+            "internalID": "6741000011",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Pro themes, journal fonts, wallpapers, sounds, no ads and 30-minute voice notes.",
+              "displayName": "Mnemo Pro",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "in.vickyapp.mnemo.pro_monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Mnemo Pro, monthly",
+          "subscriptionGroupID": "21500001",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

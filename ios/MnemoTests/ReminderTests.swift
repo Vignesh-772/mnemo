@@ -187,13 +187,13 @@ final class ReminderServiceTests: XCTestCase {
         fixture.cleanUp()
     }
 
-    private func makeService(scheduler: FakeScheduler, reminders: Bool = true) -> ReminderService {
+    private func makeService(scheduler: FakeScheduler, reminders: Bool = true, soundID: @escaping () -> String = { "chime" }) -> ReminderService {
         let (settings, _) = makeSettings()
         settings.reminderEnabled = reminders
         let config = ConfigStore(firebase: NoopFirebaseServices(), settings: settings)
         return ReminderService(
             scheduler: scheduler, settings: settings, configStore: config, repository: fixture.repository,
-            now: { [now] in now }, calendar: { TestCalendar.india }
+            now: { [now] in now }, calendar: { TestCalendar.india }, soundID: soundID
         )
     }
 
@@ -209,6 +209,14 @@ final class ReminderServiceTests: XCTestCase {
         await waitForPlanning(scheduler) { scheduler.held.keys.filter { $0.hasPrefix("reminder-") }.count == 7 }
         XCTAssertEqual(scheduler.held.keys.filter { $0.hasPrefix("reminder-") }.count, 7, "Seven reminders are scheduled")
         XCTAssertTrue(scheduler.foreign.contains("someone-elses-notification"), "Only reminder- and onthisday- ids belong to Mnemo")
+    }
+
+    func testEveryPlannedNotificationCarriesTheChosenSoundFile() async {
+        let scheduler = FakeScheduler()
+        let service = makeService(scheduler: scheduler, soundID: { "marimba" })
+        service.replan()
+        await waitForPlanning(scheduler) { scheduler.held.count == 7 }
+        XCTAssertEqual(Set(scheduler.soundFiles.values), ["marimba.caf"], "The bundled .caf for the effective sound")
     }
 
     func testReplanningReplacesStaleReminders() async {

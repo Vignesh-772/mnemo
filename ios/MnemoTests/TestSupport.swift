@@ -64,6 +64,7 @@ final class FakeAuthenticator: Authenticating {
 final class FakeScheduler: NotificationScheduling {
     var status: UNAuthorizationStatus = .authorized
     private(set) var held: [String: PlannedNotification] = [:]
+    private(set) var soundFiles: [String: String] = [:]
     private(set) var removedIdentifiers: [String] = []
     /// Notifications that something else (not Mnemo's planner) scheduled.
     var foreign: [String] = []
@@ -82,8 +83,9 @@ final class FakeScheduler: NotificationScheduling {
         foreign.removeAll { identifiers.contains($0) }
     }
 
-    func add(_ notification: PlannedNotification, calendar: Calendar) async {
+    func add(_ notification: PlannedNotification, calendar: Calendar, soundFile: String) async {
         held[notification.id] = notification
+        soundFiles[notification.id] = soundFile
     }
 
     func hold(_ notification: PlannedNotification) { held[notification.id] = notification }

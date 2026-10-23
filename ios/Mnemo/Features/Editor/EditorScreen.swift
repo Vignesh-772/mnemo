@@ -38,7 +38,7 @@ struct EditorScreen: View {
                 .padding(.bottom, Metrics.unit * 3)
             }
             .scrollDismissesKeyboard(.interactively)
-            .mnemoScreen()
+            .mnemoScreen(wallpaper: true)
             .mnemoTitle(model.isNew ? "New memory" : "Edit memory")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -298,7 +298,7 @@ struct EditorScreen: View {
 
     private func openVoice() {
         focus = nil
-        recorder = model.makeRecorder(settings: app.settings)
+        recorder = model.makeRecorder(settings: app.settings, isPro: app.entitlements.isPro)
         showVoice = true
     }
 

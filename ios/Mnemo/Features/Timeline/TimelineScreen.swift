@@ -52,7 +52,7 @@ struct TimelineScreen: View {
                     timeline
                 }
             }
-            .mnemoScreen()
+            .mnemoScreen(wallpaper: true)
             .mnemoTitle("Timeline")
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -95,6 +95,10 @@ struct TimelineScreen: View {
     private var timeline: some View {
         let groups = entries.groupedByDay()
         let onThisDay = onThisDayEntries
+        // Native ad cards (M5.6): only when AdsPolicy allows, and only as many as were loaded.
+        let ads = app.ads.shouldShowAds ? app.ads.nativeAds : []
+        let interval = app.config.config.adsFeedInterval
+        let indexByID = ads.isEmpty ? [:] : Dictionary(uniqueKeysWithValues: entries.enumerated().map { ($1.id, $0) })
         return List {
             if !onThisDay.isEmpty {
                 Section {
@@ -132,12 +136,23 @@ struct TimelineScreen: View {
                                 Label("Delete", systemImage: "trash")
                             }
                         }
+
+                        if let index = indexByID[entry.id],
+                           let ordinal = AdFeed.adOrdinal(afterEntryAt: index, entryCount: entries.count, interval: interval),
+                           ordinal < ads.count {
+                            NativeAdRow(ad: ads[ordinal])
+                        }
                     }
                 } header: {
                     Text(Formatters.dayHeading(for: group.day))
                         .font(theme.typography.sectionTitle)
                         .foregroundStyle(theme.text)
                         .textCase(nil)
+                        .padding(.horizontal, theme.wallpaper == nil ? 0 : 10)
+                        .padding(.vertical, theme.wallpaper == nil ? 0 : 3)
+                        // Over a wallpaper the heading sits on a card-coloured pill, so it
+                        // reads on any picture.
+                        .background(theme.wallpaper == nil ? Color.clear : theme.surface.opacity(0.92), in: Capsule())
                         .accessibilityAddTraits(.isHeader)
                 }
             }

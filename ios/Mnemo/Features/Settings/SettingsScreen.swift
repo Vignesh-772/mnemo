@@ -8,6 +8,9 @@ struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
 
     @State private var showPaywall = false
+    /// Mnemo Pro is not a locked item, so it opens the paywall itself; the placeholder
+    /// stands in while `paywall_enabled` is off.
+    private var proRowLabel: String { app.entitlements.isPro ? "Active" : (app.config.config.paywallEnabled ? "" : "Coming soon") }
     @State private var notificationsDenied = false
     @State private var locationDenied = false
     @State private var lockUnavailable = false
@@ -33,7 +36,9 @@ struct SettingsScreen: View {
             .mnemoScreen()
             .mnemoTitle("Settings")
             .listRowBackground(theme.surface)
-            .sheet(isPresented: $showPaywall) { PaywallView() }
+            .sheet(isPresented: $showPaywall) {
+                if app.config.config.paywallEnabled { PaywallView() } else { PaywallPlaceholderView() }
+            }
             .alert("Notifications are off for Mnemo", isPresented: $notificationsDenied) {
                 Button("Open Settings") { openAppSettings() }
                 Button("Not now", role: .cancel) {}
@@ -62,6 +67,9 @@ struct SettingsScreen: View {
                 HStack {
                     Label("Mnemo Pro", systemImage: "sparkles").foregroundStyle(theme.text)
                     Spacer()
+                    if !proRowLabel.isEmpty {
+                        Text(proRowLabel).font(theme.typography.label).foregroundStyle(theme.textSecondary)
+                    }
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(theme.textSecondary)
                 }
             }
@@ -90,7 +98,11 @@ struct SettingsScreen: View {
                 get: { settings.onThisDayEnabled },
                 set: { setOnThisDay($0) }
             ))
-            lockedRow("Notification sound")
+            NavigationLink {
+                SoundPickerScreen()
+            } label: {
+                LabeledContent("Notification sound", value: SoundPickerScreen.name(for: app.themes.effectiveSoundID))
+            }
         }
         .listRowBackground(theme.surface)
     }
@@ -103,14 +115,21 @@ struct SettingsScreen: View {
             }
             .pickerStyle(.segmented)
 
-            ThemeGrid()
-
+            NavigationLink {
+                ThemeStoreScreen()
+            } label: {
+                LabeledContent("Theme Store", value: app.themes.current.name)
+            }
             NavigationLink {
                 FontPickerScreen()
             } label: {
-                LabeledContent("Font", value: FontPickerScreen.name(for: settings.fontID))
+                LabeledContent("Font", value: FontPickerScreen.name(for: app.themes.effectiveFontID))
             }
-            lockedRow("Wallpaper")
+            NavigationLink {
+                WallpaperPickerScreen()
+            } label: {
+                LabeledContent("Wallpaper", value: wallpaperName)
+            }
         }
         .listRowBackground(theme.surface)
     }
@@ -187,16 +206,12 @@ struct SettingsScreen: View {
         .listRowBackground(theme.surface)
     }
 
-    /// A Pro-locked control. Tapping it opens the paywall, or "coming soon".
-    private func lockedRow(_ title: String) -> some View {
-        Button { app.session.showProPrompt() } label: {
-            HStack {
-                Text(title).foregroundStyle(theme.text)
-                Spacer()
-                Image(systemName: "lock.fill").foregroundStyle(theme.textSecondary)
-            }
+    private var wallpaperName: String {
+        switch app.themes.effectiveWallpaper {
+        case .none: "None"
+        case .custom: "My photo"
+        case .bundled(let id): id.replacingOccurrences(of: "-", with: " ").capitalized
         }
-        .accessibilityLabel("\(title), Pro, locked")
     }
 
     // MARK: Actions

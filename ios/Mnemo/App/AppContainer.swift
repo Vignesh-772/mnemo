@@ -45,7 +45,11 @@ final class SessionState {
 @MainActor @Observable
 final class AppContainer {
     let settings: SettingsStore
+    let catalog: ThemeCatalog
+    let entitlements: EntitlementStore
+    let wallpapers: WallpaperStore
     let themes: ThemeStore
+    let ads: AdsService
     let firebase: FirebaseServicing
     let config: ConfigStore
     let modelContainer: ModelContainer
@@ -64,6 +68,7 @@ final class AppContainer {
     init(
         modelContainer: ModelContainer,
         audioDirectory: URL,
+        wallpaperDirectory: URL,
         settings: SettingsStore,
         firebase: FirebaseServicing,
         scheduler: NotificationScheduling,
@@ -72,11 +77,22 @@ final class AppContainer {
         self.modelContainer = modelContainer
         self.settings = settings
         self.firebase = firebase
-        themes = ThemeStore(settings: settings)
+        let catalog = ThemeCatalog.loadBundled()
+        self.catalog = catalog
+        let entitlements = EntitlementStore(catalog: catalog)
+        self.entitlements = entitlements
+        let wallpapers = WallpaperStore(directory: wallpaperDirectory)
+        self.wallpapers = wallpapers
+        let themes = ThemeStore(settings: settings, entitlements: entitlements, wallpapers: wallpapers, catalog: catalog)
+        self.themes = themes
         config = ConfigStore(firebase: firebase, settings: settings)
+        ads = AdsService(settings: settings, configStore: config, entitlements: entitlements)
         audioStore = AudioStore(directory: audioDirectory)
         repository = EntryRepository(context: modelContainer.mainContext, audio: audioStore)
-        reminders = ReminderService(scheduler: scheduler, settings: settings, configStore: config, repository: repository)
+        reminders = ReminderService(
+            scheduler: scheduler, settings: settings, configStore: config, repository: repository,
+            soundID: { themes.effectiveSoundID }
+        )
         lock = AppLockController(settings: settings, authenticator: authenticator)
         updates = UpdateController(configStore: config, settings: settings)
         review = ReviewCoordinator(settings: settings, configStore: config, repository: repository, firebase: firebase)
@@ -92,6 +108,7 @@ final class AppContainer {
         return AppContainer(
             modelContainer: model,
             audioDirectory: storage.audioDirectory,
+            wallpaperDirectory: storage.wallpaperDirectory,
             settings: SettingsStore(),
             firebase: FirebaseServices.make(),
             scheduler: SystemNotificationScheduler(),
@@ -102,6 +119,9 @@ final class AppContainer {
     /// Starts everything that runs for the life of the app.
     func start() {
         DiaryExport.removeStaleFiles()
+        // Before StoreKit is first asked, so a Debug build can run the local configuration.
+        StoreKitTesting.startIfRequested()
+        entitlements.start()
         // Crashlytics collection follows the setting from the first moment.
         firebase.setCrashReportsEnabled(settings.crashReportsEnabled)
 
@@ -153,6 +173,8 @@ final class AppContainer {
         observe(UIApplication.didEnterBackgroundNotification) { $0.lock.didEnterBackground() }
         observe(UIApplication.didBecomeActiveNotification) { container in
             container.lock.didBecomeActive()
+            container.themes.refreshClock()
+            Task { await container.entitlements.refresh() }
             container.reminders.replan()
             container.updates.evaluate()
             container.refreshConfig()

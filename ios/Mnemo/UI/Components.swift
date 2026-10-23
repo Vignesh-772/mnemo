@@ -38,7 +38,9 @@ private struct CardModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
         content
             .padding(padding)
-            .background(theme.surface, in: shape)
+            // Over a wallpaper the card keeps 92% of its surface colour (spec M5.4), so
+            // the text on it reads the same whatever the picture is.
+            .background(theme.surface.opacity(theme.wallpaper == nil ? 1 : 0.92), in: shape)
             // A hairline outline instead of a shadow keeps the paper-like calm.
             .overlay(shape.strokeBorder(theme.outline, lineWidth: max(1 / displayScale, 0.5)))
     }
@@ -46,10 +48,17 @@ private struct CardModifier: ViewModifier {
 
 private struct ScreenModifier: ViewModifier {
     @Environment(\.mnemo) private var theme
+    var showsWallpaper: Bool
 
     func body(content: Content) -> some View {
         content
-            .background(theme.background.ignoresSafeArea())
+            .background {
+                if showsWallpaper {
+                    WallpaperBackground()
+                } else {
+                    theme.background.ignoresSafeArea()
+                }
+            }
             .toolbarBackground(theme.background, for: .navigationBar)
             .foregroundStyle(theme.text)
     }
@@ -78,7 +87,8 @@ private struct TitleModifier: ViewModifier {
 
 extension View {
     func mnemoCard(padding: CGFloat = 16) -> some View { modifier(CardModifier(padding: padding)) }
-    func mnemoScreen() -> some View { modifier(ScreenModifier()) }
+    /// `wallpaper: true` is for the Timeline and the Editor, which sit on the wallpaper.
+    func mnemoScreen(wallpaper: Bool = false) -> some View { modifier(ScreenModifier(showsWallpaper: wallpaper)) }
     func mnemoTitle(_ title: String) -> some View { modifier(TitleModifier(title: title)) }
 }
 
@@ -265,5 +275,38 @@ enum Formatters {
     static func duration(seconds: Double) -> String {
         let total = max(Int(seconds.rounded()), 0)
         return String(format: "%d:%02d", total / 60, total % 60)
+    }
+}
+
+// MARK: - Wallpaper
+
+/// The background of the Timeline and the Editor: the theme's colour, and the wallpaper
+/// over it when one is on. Cards on top keep their surface colour at 92%.
+struct WallpaperBackground: View {
+    @Environment(\.mnemo) private var theme
+    @Environment(AppContainer.self) private var app
+
+    var body: some View {
+        ZStack {
+            theme.background
+            if let wallpaper = theme.wallpaper, let image = image(for: wallpaper) {
+                GeometryReader { proxy in
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    private func image(for wallpaper: Wallpaper) -> UIImage? {
+        switch wallpaper {
+        case .bundled(let id): WallpaperImages.bundled(id)
+        case .custom: app.wallpapers.image()
+        }
     }
 }

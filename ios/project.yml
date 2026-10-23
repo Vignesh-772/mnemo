@@ -39,6 +39,14 @@ packages:
   Firebase:
     url: https://github.com/firebase/firebase-ios-sdk
     exactVersion: 12.19.3
+  # Newest Google Mobile Ads that builds on Xcode 16.4: 13.4.0 and later need Xcode 26.2.
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    exactVersion: 13.3.0
+  # UMP 3.x needs Xcode 16.0 or newer.
+  GoogleUserMessagingPlatform:
+    url: https://github.com/googleads/swift-package-manager-google-user-messaging-platform
+    exactVersion: 3.1.0
 
 targets:
   Mnemo:
@@ -58,11 +66,29 @@ targets:
       - path: ../shared-assets/fonts
         type: folder
         buildPhase: resources
+      # Pro journal fonts (M5), registered the same way.
+      - path: ../shared-assets/fonts-pro
+        type: folder
+        buildPhase: resources
+      # Pro wallpapers and their thumbnails.
+      - path: ../shared-assets/wallpapers
+        type: folder
+        buildPhase: resources
+      # Notification sounds. UNNotificationSound(named:) looks in the bundle root, so these
+      # are listed as files, not as a folder; the .wav copies are for Android.
+      - path: ../shared-assets/sounds
+        includes:
+          - "*.caf"
+        buildPhase: resources
     dependencies:
       - package: Firebase
         product: FirebaseCrashlytics
       - package: Firebase
         product: FirebaseRemoteConfig
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
+      - package: GoogleUserMessagingPlatform
+        product: GoogleUserMessagingPlatform
     info:
       path: Mnemo/Info.plist
       properties:
@@ -93,6 +119,62 @@ targets:
         # Off until the user's crash_reports_enabled setting is applied at launch,
         # so nothing is collected in the gap before that code runs.
         FirebaseCrashlyticsCollectionEnabled: false
+        # Google Mobile Ads. The id is a build setting so it has one home here; a test
+        # checks that it matches AdsConfig.applicationID. No NSUserTrackingUsageDescription:
+        # Mnemo never shows the App Tracking Transparency prompt.
+        GADApplicationIdentifier: $(ADMOB_APP_ID)
+        # Google's list of SKAdNetwork identifiers, so ad installs can be attributed without ATT.
+        SKAdNetworkItems:
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
+          - SKAdNetworkIdentifier: 4fzdc2evr5.skadnetwork
+          - SKAdNetworkIdentifier: 2fnua5tdw4.skadnetwork
+          - SKAdNetworkIdentifier: ydx93a7ass.skadnetwork
+          - SKAdNetworkIdentifier: p78axxw29g.skadnetwork
+          - SKAdNetworkIdentifier: v72qych5uu.skadnetwork
+          - SKAdNetworkIdentifier: ludvb6z3bs.skadnetwork
+          - SKAdNetworkIdentifier: cp8zw746q7.skadnetwork
+          - SKAdNetworkIdentifier: 3sh42y64q3.skadnetwork
+          - SKAdNetworkIdentifier: c6k4g5qg8m.skadnetwork
+          - SKAdNetworkIdentifier: s39g8k73mm.skadnetwork
+          - SKAdNetworkIdentifier: wg4vff78zm.skadnetwork
+          - SKAdNetworkIdentifier: 3qy4746246.skadnetwork
+          - SKAdNetworkIdentifier: f38h382jlk.skadnetwork
+          - SKAdNetworkIdentifier: hs6bdukanm.skadnetwork
+          - SKAdNetworkIdentifier: mlmmfzh3r3.skadnetwork
+          - SKAdNetworkIdentifier: v4nxqhlyqp.skadnetwork
+          - SKAdNetworkIdentifier: wzmmz9fp6w.skadnetwork
+          - SKAdNetworkIdentifier: su67r6k2v3.skadnetwork
+          - SKAdNetworkIdentifier: yclnxrl5pm.skadnetwork
+          - SKAdNetworkIdentifier: t38b2kh725.skadnetwork
+          - SKAdNetworkIdentifier: 7ug5zh24hu.skadnetwork
+          - SKAdNetworkIdentifier: gta9lk7p23.skadnetwork
+          - SKAdNetworkIdentifier: vutu7akeur.skadnetwork
+          - SKAdNetworkIdentifier: y5ghdn5j9k.skadnetwork
+          - SKAdNetworkIdentifier: v9wttpbfk9.skadnetwork
+          - SKAdNetworkIdentifier: n38lu8286q.skadnetwork
+          - SKAdNetworkIdentifier: 47vhws6wlr.skadnetwork
+          - SKAdNetworkIdentifier: kbd757ywx3.skadnetwork
+          - SKAdNetworkIdentifier: 9t245vhmpl.skadnetwork
+          - SKAdNetworkIdentifier: a2p9lx4jpn.skadnetwork
+          - SKAdNetworkIdentifier: 22mmun2rn5.skadnetwork
+          - SKAdNetworkIdentifier: 44jx6755aq.skadnetwork
+          - SKAdNetworkIdentifier: k674qkevps.skadnetwork
+          - SKAdNetworkIdentifier: 4468km3ulz.skadnetwork
+          - SKAdNetworkIdentifier: 2u9pt9hc89.skadnetwork
+          - SKAdNetworkIdentifier: 8s468mfl3y.skadnetwork
+          - SKAdNetworkIdentifier: klf5c3l5u5.skadnetwork
+          - SKAdNetworkIdentifier: ppxm28t8ap.skadnetwork
+          - SKAdNetworkIdentifier: kbmxgpxpgc.skadnetwork
+          - SKAdNetworkIdentifier: uw77j35x4d.skadnetwork
+          - SKAdNetworkIdentifier: 578prtvx9j.skadnetwork
+          - SKAdNetworkIdentifier: 4dzt52r2t5.skadnetwork
+          - SKAdNetworkIdentifier: tl55sbb4fm.skadnetwork
+          - SKAdNetworkIdentifier: c3frkrj4fj.skadnetwork
+          - SKAdNetworkIdentifier: e5fvkxwrpn.skadnetwork
+          - SKAdNetworkIdentifier: 8c4e2ghe7u.skadnetwork
+          - SKAdNetworkIdentifier: 3rd42ekr43.skadnetwork
+          - SKAdNetworkIdentifier: 97r2b46745.skadnetwork
+          - SKAdNetworkIdentifier: 3qcr597p9d.skadnetwork
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: in.vickyapp.mnemo
@@ -104,6 +186,18 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        # Google's sample app id, until the AdMob app exists. AdsConfig.applicationID holds
+        # the same value and a test keeps the two equal.
+        ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
+      configs:
+        Debug:
+          # Debug builds for the simulator can run Mnemo.storekit without Xcode attached:
+          # StoreKitTest is linked weakly from the platform's Developer frameworks, and the
+          # app starts an SKTestSession only when MNEMO_STOREKIT_FILE is set. Release and
+          # device builds never see this.
+          "FRAMEWORK_SEARCH_PATHS[sdk=iphonesimulator*]": "$(inherited) $(PLATFORM_DIR)/Developer/Library/Frameworks"
+          "OTHER_LDFLAGS[sdk=iphonesimulator*]": "$(inherited) -weak_framework StoreKitTest"
+          "LD_RUNPATH_SEARCH_PATHS[sdk=iphonesimulator*]": "$(inherited) $(PLATFORM_DIR)/Developer/Library/Frameworks"
     postBuildScripts:
       - name: Upload Crashlytics symbols (Release device builds only)
         basedOnDependencyAnalysis: false
@@ -141,6 +235,8 @@ schemes:
         MnemoTests: [test]
     run:
       config: Debug
+      # Lets the simulator buy Pro and the exclusive themes without App Store Connect.
+      storeKitConfiguration: Mnemo.storekit
     test:
       config: Debug
       gatherCoverageData: false

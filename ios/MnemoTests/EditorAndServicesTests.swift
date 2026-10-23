@@ -374,8 +374,10 @@ final class PrivacyConfigurationTests: XCTestCase {
         let defaults = apis.first { $0["NSPrivacyAccessedAPIType"] as? String == "NSPrivacyAccessedAPICategoryUserDefaults" }
         XCTAssertEqual(defaults?["NSPrivacyAccessedAPITypeReasons"] as? [String], ["CA92.1"], "UserDefaults holds the app's own settings")
         let collected = (manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? []).compactMap { $0["NSPrivacyCollectedDataType"] as? String }
-        XCTAssertEqual(Set(collected), ["NSPrivacyCollectedDataTypeCrashData", "NSPrivacyCollectedDataTypeOtherDiagnosticData", "NSPrivacyCollectedDataTypeDeviceID"],
-                       "Only crash diagnostics and the installation id, matching the Play data-safety answers; never diary content")
+        XCTAssertEqual(Set(collected), [
+            "NSPrivacyCollectedDataTypeCrashData", "NSPrivacyCollectedDataTypeOtherDiagnosticData", "NSPrivacyCollectedDataTypeDeviceID",
+            "NSPrivacyCollectedDataTypeAdvertisingData", "NSPrivacyCollectedDataTypeProductInteraction", "NSPrivacyCollectedDataTypeCoarseLocation",
+        ], "Crash diagnostics, the installation id and what the ad SDK collects; never diary content")
         for entry in manifest["NSPrivacyCollectedDataTypes"] as? [[String: Any]] ?? [] {
             XCTAssertEqual(entry["NSPrivacyCollectedDataTypeLinked"] as? Bool, false, "Nothing is linked to an identity")
             XCTAssertEqual(entry["NSPrivacyCollectedDataTypeTracking"] as? Bool, false, "Nothing is used for tracking")
