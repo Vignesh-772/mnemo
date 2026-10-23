@@ -352,10 +352,13 @@ final class PrivacyConfigurationTests: XCTestCase {
         XCTAssertEqual(info["NSFaceIDUsageDescription"] as? String, "Unlock your diary with Face ID.")
     }
 
-    func testLocationIsWhenInUseOnlyWithNoBackgroundModes() {
+    func testLocationIsWhenInUseOnlyAndTheOnlyBackgroundModeIsTheBackupTask() {
         XCTAssertNil(info["NSLocationAlwaysAndWhenInUseUsageDescription"], "Never background location")
         XCTAssertNil(info["NSLocationAlwaysUsageDescription"], "Never background location")
-        XCTAssertNil(info["UIBackgroundModes"], "No background modes: nothing runs while the app is away")
+        // M6 adds one: the scheduled Drive backup is a BGProcessingTask. Nothing else (no
+        // location, audio or fetch) may run while the app is away.
+        XCTAssertEqual(info["UIBackgroundModes"] as? [String], ["processing"],
+                       "The only background mode is `processing`, for the backup task")
         XCTAssertEqual(info["NSLocationDefaultAccuracyReduced"] as? Bool, true, "Coarse is enough")
     }
 
