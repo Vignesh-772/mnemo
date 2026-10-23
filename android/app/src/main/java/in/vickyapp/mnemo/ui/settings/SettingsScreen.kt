@@ -79,6 +79,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.BuildConfig
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.Appearance
 import `in`.vickyapp.mnemo.data.settings.SettingKeys
@@ -195,7 +196,7 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            CenterAlignedTopAppBar(title = { Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.titleLarge) })
+            CenterAlignedTopAppBar(colors = mnemoTopBarColors(), title = { Text(stringResource(R.string.nav_settings), style = MaterialTheme.typography.titleLarge) })
         },
     ) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {

@@ -79,8 +79,10 @@ android {
     lint {
         abortOnError = true
         warningsAsErrors = false
-        // Versions are pinned to "latest stable" on purpose; these only nag about newer ones.
-        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // Versions are pinned to "latest stable" on purpose, and spec §2 fixes targetSdk at 36; these
+        // checks only nag about newer ones. ObsoleteSdkInt would have the adaptive icon moved out of
+        // mipmap-anydpi-v26, which aapt2 then fails to resolve from the manifest.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "ObsoleteSdkInt")
     }
 
     testOptions {

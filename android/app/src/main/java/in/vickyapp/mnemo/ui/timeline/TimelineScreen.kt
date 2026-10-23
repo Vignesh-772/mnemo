@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.domain.DayLabel
 import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.EntryPreview
@@ -80,6 +81,7 @@ fun TimelineScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             CenterAlignedTopAppBar(
+                colors = mnemoTopBarColors(),
                 title = { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge) },
             )
         },
@@ -168,13 +170,17 @@ private fun DayHeader(text: String) {
 @Composable
 private fun SpeakFab(onSpeak: () -> Unit, showCoachMark: Boolean, onCoachMarkShown: () -> Unit) {
     val tooltip = rememberTooltipState(isPersistent = true)
+    // Marking the hint as shown flips `showCoachMark` back to false. Keying the tooltip on that flag
+    // would cancel it the instant it appeared, so the request is latched in local state first.
+    var requested by remember { mutableStateOf(false) }
     LaunchedEffect(showCoachMark) {
-        if (showCoachMark) {
+        if (showCoachMark && !requested) {
+            requested = true
             // Marked first: the hint is a one-time nudge even if the user leaves before dismissing it.
             onCoachMarkShown()
-            tooltip.show()
         }
     }
+    LaunchedEffect(requested) { if (requested) tooltip.show() }
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text(stringResource(R.string.coach_speak)) } },

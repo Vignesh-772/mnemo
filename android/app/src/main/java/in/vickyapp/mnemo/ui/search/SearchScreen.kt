@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.domain.DayLabel
 import `in`.vickyapp.mnemo.domain.Mood
 import `in`.vickyapp.mnemo.ui.components.EntryCard
@@ -67,7 +68,7 @@ fun SearchScreen(viewModel: SearchViewModel, onOpenEntry: (String) -> Unit) {
         contentWindowInsets = WindowInsets(0),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            CenterAlignedTopAppBar(title = { Text(stringResource(R.string.nav_search), style = MaterialTheme.typography.titleLarge) })
+            CenterAlignedTopAppBar(colors = mnemoTopBarColors(), title = { Text(stringResource(R.string.nav_search), style = MaterialTheme.typography.titleLarge) })
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {

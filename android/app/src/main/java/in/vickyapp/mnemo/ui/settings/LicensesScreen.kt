@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 
 /** Open-source licences, rendered from the same `licenses.md` iOS shows (spec §4.8). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -44,6 +45,7 @@ fun LicensesScreen(onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = mnemoTopBarColors(),
                 title = { Text(stringResource(R.string.settings_licenses)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -51,12 +51,17 @@ class LocationService(private val context: Context) {
     private suspend fun currentLocation(): Location? {
         val fused = runCatching {
             val client = LocationServices.getFusedLocationProviderClient(context)
-            val request = CurrentLocationRequest.Builder()
-                .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
-                .setMaxUpdateAgeMillis(2 * 60_000L)
-                .setDurationMillis(FIX_TIMEOUT_MS - 1_000L)
-                .build()
-            client.getCurrentLocation(request, null).await() ?: client.lastLocation.await()
+            // A diary place only needs to be roughly right, so a fix a few minutes old is as good as a new one and instant.
+            val recent = client.lastLocation.await()
+                ?.takeIf { System.currentTimeMillis() - it.time <= RECENT_FIX_MS }
+            recent ?: client.getCurrentLocation(
+                CurrentLocationRequest.Builder()
+                    .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
+                    .setMaxUpdateAgeMillis(RECENT_FIX_MS)
+                    .setDurationMillis(FIX_TIMEOUT_MS - 1_000L)
+                    .build(),
+                null,
+            ).await()
         }.getOrNull()
         return fused ?: platformLocation()
     }
@@ -107,11 +112,14 @@ class LocationService(private val context: Context) {
     /** A feature name that is just a house number says nothing; prefer the street or neighbourhood then. */
     private fun placeNameOf(address: Address): String? {
         val candidates = listOf(address.featureName, address.thoroughfare, address.subLocality)
-        return candidates.firstOrNull { !it.isNullOrBlank() && !it.all { c -> c.isDigit() || c == '-' } && it != address.locality }
+        // Two letters in a row rules out "15/7" and "12A", which are house numbers, not names.
+        val word = Regex("\\p{L}{2,}")
+        return candidates.firstOrNull { !it.isNullOrBlank() && word.containsMatchIn(it) && it != address.locality }
     }
 
     private companion object {
-        const val FIX_TIMEOUT_MS = 10_000L
-        const val GEOCODE_TIMEOUT_MS = 6_000L
+        const val FIX_TIMEOUT_MS = 9_000L
+        const val GEOCODE_TIMEOUT_MS = 5_000L
+        const val RECENT_FIX_MS = 5 * 60_000L
     }
 }

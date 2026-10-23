@@ -67,6 +67,7 @@ fun ForcedUpdateScreen(message: String, onUpdate: () -> Unit) {
             Button(onClick = onUpdate, modifier = Modifier.fillMaxWidth().height(52.dp)) {
                 Text(stringResource(R.string.update_action))
             }
+            DebugUpdateEscape()
         }
     }
 }

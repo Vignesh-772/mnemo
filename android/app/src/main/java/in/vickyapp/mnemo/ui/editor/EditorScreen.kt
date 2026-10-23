@@ -63,7 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -72,6 +72,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.domain.AudioClip
 import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.ui.components.MoodRow
@@ -107,10 +108,10 @@ fun EditorScreen(
     }
     BackHandler(enabled = !state.voiceBusy) { leave() }
 
-    val context = LocalContext.current
+    val resources = LocalResources.current
     LaunchedEffect(viewModel) {
         // Resolved here so the view model never needs a Context.
-        viewModel.messages.collect { snackbar.showSnackbar(context.getString(it)) }
+        viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it)) }
     }
 
     Scaffold(
@@ -119,6 +120,7 @@ fun EditorScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
+                colors = mnemoTopBarColors(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = ::leave, enabled = !state.voiceBusy) {

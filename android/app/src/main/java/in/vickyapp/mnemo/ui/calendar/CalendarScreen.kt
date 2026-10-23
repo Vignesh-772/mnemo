@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.Mood
 import `in`.vickyapp.mnemo.ui.components.EntryCard
@@ -51,7 +52,6 @@ import `in`.vickyapp.mnemo.ui.components.rememberLocale
 import android.text.format.DateFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.WeekFields
@@ -77,7 +77,7 @@ fun CalendarScreen(
         contentWindowInsets = WindowInsets(0),
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            CenterAlignedTopAppBar(title = { Text(stringResource(R.string.nav_calendar), style = MaterialTheme.typography.titleLarge) })
+            CenterAlignedTopAppBar(colors = mnemoTopBarColors(), title = { Text(stringResource(R.string.nav_calendar), style = MaterialTheme.typography.titleLarge) })
         },
     ) { padding ->
         Column(
@@ -151,13 +151,11 @@ private fun WeekdayHeader(first: DayOfWeek, locale: java.util.Locale) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp).clearSemantics(),
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             )
         }
     }
 }
-
-private fun Modifier.clearSemantics(): Modifier = semantics(mergeDescendants = false) { }
 
 @Composable
 private fun MonthGrid(state: CalendarState, firstDayOfWeek: DayOfWeek, onSelect: (LocalDate) -> Unit) {
@@ -204,8 +202,11 @@ private fun DayCell(
     val colors = MaterialTheme.colorScheme
     val average = Mood.average(entries.map { it.mood })
     val dotColor = if (entries.isEmpty()) null else moodColor(average?.value) ?: colors.onSurfaceVariant
+    val spokenDate = remember(date) {
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEEdMMMM")).format(date)
+    }
     val description = buildString {
-        append(date.dayOfMonth)
+        append(spokenDate)
         if (entries.isNotEmpty()) append(", ").append(pluralStringResource(R.plurals.calendar_memories, entries.size, entries.size))
     }
     Column(
@@ -236,7 +237,3 @@ private fun DayCell(
         )
     }
 }
-
-/** Month length helper kept here so the grid maths reads in one place. */
-@Suppress("unused")
-private fun YearMonth.weeksFor(first: DayOfWeek): Int = (((atDay(1).dayOfWeek.value - first.value + 7) % 7) + lengthOfMonth() + 6) / 7

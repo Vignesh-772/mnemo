@@ -1,12 +1,16 @@
 package `in`.vickyapp.mnemo.voice
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
 import android.speech.SpeechRecognizer
+import androidx.core.content.ContextCompat
 import `in`.vickyapp.mnemo.data.audio.AudioStore
 import `in`.vickyapp.mnemo.domain.AudioClip
 import `in`.vickyapp.mnemo.domain.Uuid7
@@ -212,6 +216,8 @@ class VoiceRecorder(
     }
 
     private fun createAudioRecord(): AudioRecord? {
+        // The sheet asks for the permission before recording; this guard makes the engine safe on its own.
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return null
         val minBuffer = AudioRecord.getMinBufferSize(VoiceFormat.SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (minBuffer <= 0) return null
         return runCatching {
@@ -245,6 +251,9 @@ class VoiceRecorder(
         @Volatile var durationMs = 0L
         val done = CompletableDeferred<Unit>()
 
+        // The AudioRecord cannot exist without RECORD_AUDIO: createAudioRecord() returns null when the
+        // permission is missing, and the caller only builds this thread around a real AudioRecord.
+        @SuppressLint("MissingPermission")
         override fun run() {
             try {
                 record.startRecording()

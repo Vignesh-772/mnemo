@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.domain.AudioClip
 import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.Mood
@@ -77,6 +78,7 @@ fun DetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = mnemoTopBarColors(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = onBack) {

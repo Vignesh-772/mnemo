@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 
 private data class Benefit(val icon: Int, val title: Int, val body: Int)
 
@@ -56,6 +57,7 @@ fun PaywallScreen(onClose: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = mnemoTopBarColors(),
                 title = {},
                 navigationIcon = {
                     IconButton(onClick = onClose) {

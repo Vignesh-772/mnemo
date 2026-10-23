@@ -155,6 +155,20 @@ private fun DebugActions(container: AppContainer, settings: AppSettings) {
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Seed 30 sample entries") }
         OutlinedButton(onClick = { showPending = true }, modifier = Modifier.fillMaxWidth()) { Text("Show pending notifications") }
+        OutlinedButton(
+            onClick = {
+                scope.launch(Dispatchers.IO) { container.reminders.onReminderFired(container.clock.instant()) }
+                status = "Fired the daily reminder (skipped if today already has an entry)."
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Fire daily reminder now") }
+        OutlinedButton(
+            onClick = {
+                scope.launch(Dispatchers.IO) { container.reminders.onOnThisDayFired(container.clock.instant()) }
+                status = "Fired On this day (silent when nothing matches today's date)."
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Fire On this day now") }
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 

@@ -3,7 +3,7 @@ package `in`.vickyapp.mnemo.platform
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 
 object AppLinks {
     const val PACKAGE = "in.vickyapp.mnemo"
@@ -25,7 +25,7 @@ fun Context.openUrl(url: String) {
 }
 
 private fun Context.tryStart(url: String): Boolean = try {
-    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     true
 } catch (_: ActivityNotFoundException) {
     false
