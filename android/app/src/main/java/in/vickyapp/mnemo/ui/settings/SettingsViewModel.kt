@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import `in`.vickyapp.mnemo.AppContainer
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.Appearance
+import `in`.vickyapp.mnemo.domain.AppearanceState
 import `in`.vickyapp.mnemo.platform.Sharing
 import `in`.vickyapp.mnemo.voice.SupportedLocales
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +23,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val settings: StateFlow<AppSettings> = container.settings.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), container.settingsState.value ?: AppSettings())
 
-    /** Whether locked controls open the paywall (true) or a "coming soon" sheet (false), per Remote Config. */
-    val paywallEnabled: StateFlow<Boolean> = container.config.map { it.paywallEnabled }
+    /** How the app looks and sounds right now: the Appearance rows show these names rather than raw settings. */
+    val appearance: StateFlow<AppearanceState?> = container.appearance
+
+    val isPro: StateFlow<Boolean> = container.entitlements.entitlements.map { it.isPro }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _locales = MutableStateFlow<List<String>>(emptyList())

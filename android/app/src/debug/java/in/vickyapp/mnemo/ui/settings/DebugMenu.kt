@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +17,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,7 +28,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,6 +40,8 @@ import `in`.vickyapp.mnemo.BuildConfig
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.SettingKeys
 import `in`.vickyapp.mnemo.domain.DebugOverrides
+import `in`.vickyapp.mnemo.domain.ProductIds
+import `in`.vickyapp.mnemo.domain.ThemeTier
 import `in`.vickyapp.mnemo.domain.ReminderPlanner
 import `in`.vickyapp.mnemo.domain.SampleData
 import `in`.vickyapp.mnemo.reminders.ReminderScheduler
@@ -60,6 +66,7 @@ fun LazyListScope.debugSection(container: AppContainer, settings: AppSettings) {
         }
     }
     item { RemoteConfigOverrides(container, settings) }
+    item { ProOverrides(container, settings) }
     item { DebugActions(container, settings) }
 }
 
@@ -71,16 +78,30 @@ private fun RemoteConfigOverrides(container: AppContainer, settings: AppSettings
     var min by remember(current) { mutableStateOf(current.minVersion?.toString().orEmpty()) }
     var recommended by remember(current) { mutableStateOf(current.recommendedVersion?.toString().orEmpty()) }
     var paywall by remember(current) { mutableStateOf(current.paywallEnabled) }
+    var ads by remember(current) { mutableStateOf(current.adsEnabled) }
+    var graceDays by remember(current) { mutableStateOf(current.adsGraceDays?.toString().orEmpty()) }
+    var feedInterval by remember(current) { mutableStateOf(current.adsFeedInterval?.toString().orEmpty()) }
 
-    fun save(overrides: DebugOverrides?) {
-        scope.launch { container.settings.setDebugOverrides(overrides) }
+    // The Pro pretending below lives in the same stored object, so every save starts from what is stored.
+    fun save(overrides: DebugOverrides) {
+        scope.launch { container.settings.setDebugOverrides(overrides.takeIf { it != DebugOverrides() }) }
     }
+    fun applied() = current.copy(
+        minVersion = min.toIntOrNull(),
+        recommendedVersion = recommended.toIntOrNull(),
+        paywallEnabled = paywall,
+        adsEnabled = ads,
+        adsGraceDays = graceDays.toIntOrNull(),
+        adsFeedInterval = feedInterval.toIntOrNull(),
+    )
 
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Remote Config overrides", style = MaterialTheme.typography.titleSmall)
         Text(
             "Effective now: min=${effective.minVersionAndroid}, recommended=${effective.recommendedVersionAndroid}, " +
-                "paywall_enabled=${effective.paywallEnabled}. This build's versionCode is ${BuildConfig.VERSION_CODE}.",
+                "paywall_enabled=${effective.paywallEnabled}, ads_enabled=${effective.adsEnabled}, " +
+                "ads_grace_days=${effective.adsGraceDays}, ads_feed_interval=${effective.adsFeedInterval}. " +
+                "This build's versionCode is ${BuildConfig.VERSION_CODE}.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -100,26 +121,108 @@ private fun RemoteConfigOverrides(container: AppContainer, settings: AppSettings
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
         )
-        val options = listOf<Pair<Boolean?, String>>(null to "Remote", true to "On", false to "Off")
-        Text("paywall_enabled", style = MaterialTheme.typography.bodySmall)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = paywall == value,
-                    onClick = { paywall = value },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                ) { Text(label) }
-            }
-        }
+        TriState("paywall_enabled", paywall) { paywall = it }
+        TriState("ads_enabled", ads) { ads = it }
+        OutlinedTextField(
+            value = graceDays,
+            onValueChange = { graceDays = it.filter(Char::isDigit) },
+            label = { Text("ads_grace_days (blank = remote)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = feedInterval,
+            onValueChange = { feedInterval = it.filter(Char::isDigit) },
+            label = { Text("ads_feed_interval (blank = remote)") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                save(DebugOverrides(min.toIntOrNull(), recommended.toIntOrNull(), paywall).takeIf { it != DebugOverrides() })
-            }) { Text("Apply") }
-            OutlinedButton(onClick = { save(null) }) { Text("Clear") }
+            Button(onClick = { save(applied()) }) { Text("Apply") }
+            OutlinedButton(
+                onClick = {
+                    save(
+                        current.copy(
+                            minVersion = null, recommendedVersion = null, paywallEnabled = null,
+                            adsEnabled = null, adsGraceDays = null, adsFeedInterval = null,
+                        ),
+                    )
+                },
+            ) { Text("Clear") }
         }
-        OutlinedButton(onClick = { min = "999"; save(DebugOverrides(999, recommended.toIntOrNull(), paywall)) }) {
+        OutlinedButton(onClick = { min = "999"; save(applied().copy(minVersion = 999)) }) {
             Text("Set min = 999 (forced update)")
         }
+        OutlinedButton(onClick = { ads = true; graceDays = "0"; save(applied().copy(adsEnabled = true, adsGraceDays = 0)) }) {
+            Text("Ads on, no grace period")
+        }
+    }
+}
+
+/** Remote (null), On or Off, for a Remote Config boolean. */
+@Composable
+private fun TriState(label: String, value: Boolean?, onChange: (Boolean?) -> Unit) {
+    val options = listOf<Pair<Boolean?, String>>(null to "Remote", true to "On", false to "Off")
+    Text(label, style = MaterialTheme.typography.bodySmall)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (option, text) ->
+            SegmentedButton(
+                selected = value == option,
+                onClick = { onChange(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(text) }
+        }
+    }
+}
+
+/** M5: pretend to be Pro or to own an exclusive theme, and look at the ads and trial state. Debug builds only. */
+@Composable
+private fun ProOverrides(container: AppContainer, settings: AppSettings) {
+    val scope = rememberCoroutineScope()
+    val current = settings.debugOverrides ?: DebugOverrides()
+    val entitlements by container.entitlements.entitlements.collectAsState()
+    val showAds by container.ads.shouldShowAds.collectAsState()
+    val consentDone by container.ads.consentDone.collectAsState()
+    val nativeAds by container.ads.nativeAds.collectAsState()
+    val rewardedReady by container.ads.rewardedReady.collectAsState()
+
+    fun save(overrides: DebugOverrides) {
+        scope.launch { container.settings.setDebugOverrides(overrides.takeIf { it != DebugOverrides() }) }
+    }
+
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Pro and ads", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Effective: pro=${entitlements.isPro}, owned=${entitlements.ownedProducts.sorted().ifEmpty { listOf("none") }.joinToString()}. " +
+                "Ads: show=$showAds, consent=$consentDone, native loaded=${nativeAds.size}, rewarded ready=$rewardedReady. " +
+                "Theme trial: ${settings.themeTrial?.let { "${it.themeId} until ${it.untilMs}" } ?: "none"}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        DebugSwitch("Pretend Pro", current.pretendPro) { save(current.copy(pretendPro = it)) }
+        container.themes.themes.filter { it.tier == ThemeTier.Paid }.forEach { theme ->
+            val productId = ProductIds.forTheme(theme) ?: return@forEach
+            DebugSwitch("Pretend owns ${theme.name}", productId in current.pretendOwned) { owned ->
+                save(current.copy(pretendOwned = if (owned) current.pretendOwned + productId else current.pretendOwned - productId))
+            }
+        }
+        OutlinedButton(
+            onClick = { scope.launch { container.settings.clearThemeTrial() } },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("End the 24 h theme trial") }
+    }
+}
+
+@Composable
+private fun DebugSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

@@ -40,6 +40,10 @@ android {
         versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = "1.0.0"
         buildConfigField("boolean", "FIREBASE_ENABLED", hasGoogleServices.toString())
+
+        // ARM only: x86 phones are effectively gone, and the two x86 copies of
+        // SQLCipher were 2.2 MB of the bundle.
+        ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -183,6 +187,7 @@ dependencies {
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.fragment)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.process)

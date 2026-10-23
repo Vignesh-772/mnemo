@@ -50,8 +50,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,31 +88,14 @@ import `in`.vickyapp.mnemo.platform.openUrl
 import `in`.vickyapp.mnemo.ui.LocalAppContainer
 import `in`.vickyapp.mnemo.ui.components.TimePickerDialog
 import `in`.vickyapp.mnemo.ui.components.rememberClockFormatter
+import `in`.vickyapp.mnemo.domain.FontFiles
 import `in`.vickyapp.mnemo.domain.FontIds
-import `in`.vickyapp.mnemo.domain.Palette
-import `in`.vickyapp.mnemo.domain.ThemeIds
-import `in`.vickyapp.mnemo.domain.ThemeTier
-import `in`.vickyapp.mnemo.ui.theme.isAppDark
+import `in`.vickyapp.mnemo.domain.WallpaperPolicy
+import `in`.vickyapp.mnemo.reminders.SoundFiles
 import `in`.vickyapp.mnemo.voice.SupportedLocales
 import kotlinx.coroutines.launch
 
 private val AppLockTimeouts = listOf(0, 60, 300)
-
-private data class FontChoice(val id: String, val name: String, val free: Boolean)
-
-// Spec §4.8: only System and Atkinson Hyperlegible are free; the rest arrive with Pro in M5.
-private val FontChoices = listOf(
-    FontChoice(FontIds.SYSTEM, "", free = true),
-    FontChoice(FontIds.ATKINSON, "Atkinson Hyperlegible", free = true),
-    FontChoice("fraunces", "Fraunces", free = false),
-    FontChoice("literata", "Literata", free = false),
-    FontChoice("ebgaramond", "EB Garamond", free = false),
-    FontChoice("nunito", "Nunito", free = false),
-    FontChoice("caveat", "Caveat", free = false),
-    FontChoice("kalam", "Kalam", free = false),
-    FontChoice("patrickhand", "Patrick Hand", free = false),
-    FontChoice("courierprime", "Courier Prime", free = false),
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,9 +103,14 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onOpenPaywall: () -> Unit,
     onOpenLicenses: () -> Unit,
+    onOpenThemeStore: () -> Unit,
+    onOpenFonts: () -> Unit,
+    onOpenWallpapers: () -> Unit,
+    onOpenSounds: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val paywallEnabled by viewModel.paywallEnabled.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+    val isPro by viewModel.isPro.collectAsStateWithLifecycle()
     val locales by viewModel.locales.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -134,19 +120,14 @@ fun SettingsScreen(
     val formatClock = rememberClockFormatter()
 
     var timeDialog by remember { mutableStateOf(false) }
-    var fontDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
     var lockTimeoutDialog by remember { mutableStateOf(false) }
-    var comingSoon by remember { mutableStateOf(false) }
 
     val notificationsBlocked = stringResource(R.string.settings_notifications_blocked)
     val lockNotSetUp = stringResource(R.string.settings_lock_not_set_up)
     val lockUnavailable = stringResource(R.string.settings_lock_unavailable)
     val locationDenied = stringResource(R.string.location_permission_denied)
     val lockTitle = stringResource(R.string.lock_enable_title)
-
-    // Pro-locked controls open the paywall when it is switched on, otherwise a small "coming soon" sheet (spec §4.9).
-    val openProFeature = { if (paywallEnabled) onOpenPaywall() else comingSoon = true }
 
     // The notification and location permissions are asked for at the moment a switch needs them.
     var afterNotificationPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -235,27 +216,42 @@ fun SettingsScreen(
                     },
                 )
             }
-            item { LockedRow(stringResource(R.string.settings_notification_sound), R.drawable.ic_music_note, openProFeature) }
+            item {
+                ClickRow(
+                    title = stringResource(R.string.settings_notification_sound),
+                    subtitle = appearance?.let { stringResource(SoundFiles.nameRes(it.soundId)) },
+                    icon = R.drawable.ic_music_note,
+                    onClick = onOpenSounds,
+                )
+            }
 
             // ---- Appearance ----
             section(R.string.settings_appearance)
             item { AppearanceRow(settings.appearance, viewModel::setAppearance) }
             item {
-                ThemeGrid(
-                    selectedId = settings.themeId,
-                    onSelect = { id -> viewModel.set(SettingKeys.ThemeId, id) },
-                    onLocked = openProFeature,
+                ClickRow(
+                    title = stringResource(R.string.store_title),
+                    subtitle = themeLabel(appearance?.themeId),
+                    icon = R.drawable.ic_palette,
+                    onClick = onOpenThemeStore,
                 )
             }
             item {
                 ClickRow(
                     title = stringResource(R.string.settings_font),
-                    subtitle = fontLabel(settings.fontId),
+                    subtitle = fontLabel(appearance?.fontId),
                     icon = R.drawable.ic_format_size,
-                    onClick = { fontDialog = true },
+                    onClick = onOpenFonts,
                 )
             }
-            item { LockedRow(stringResource(R.string.settings_wallpaper), R.drawable.ic_wallpaper, openProFeature) }
+            item {
+                ClickRow(
+                    title = stringResource(R.string.settings_wallpaper),
+                    subtitle = wallpaperLabel(settings.wallpaperId, appearance?.wallpaper != null),
+                    icon = R.drawable.ic_wallpaper,
+                    onClick = onOpenWallpapers,
+                )
+            }
 
             // ---- Voice ----
             section(R.string.settings_voice)
@@ -362,7 +358,7 @@ fun SettingsScreen(
             item {
                 ClickRow(
                     title = stringResource(R.string.settings_pro),
-                    subtitle = stringResource(R.string.settings_pro_hint),
+                    subtitle = stringResource(if (isPro) R.string.settings_pro_active else R.string.settings_pro_hint),
                     icon = R.drawable.ic_workspace_premium,
                     onClick = onOpenPaywall,
                 )
@@ -418,14 +414,6 @@ fun SettingsScreen(
             onDismiss = { timeDialog = false },
         )
     }
-    if (fontDialog) {
-        FontDialog(
-            selectedId = settings.fontId,
-            onSelect = { viewModel.set(SettingKeys.FontId, it); fontDialog = false },
-            onLocked = { fontDialog = false; openProFeature() },
-            onDismiss = { fontDialog = false },
-        )
-    }
     if (languageDialog) {
         ChoiceDialog(
             title = stringResource(R.string.settings_voice_language),
@@ -444,13 +432,30 @@ fun SettingsScreen(
             onDismiss = { lockTimeoutDialog = false },
         )
     }
-    if (comingSoon) ProComingSoonSheet(onDismiss = { comingSoon = false })
+}
+
+/** The name of the theme in use, for the Theme Store row. */
+@Composable
+private fun themeLabel(themeId: String?): String? {
+    val id = themeId ?: return null
+    return LocalAppContainer.current.themes.find(id)?.name ?: stringResource(R.string.theme_dynamic)
 }
 
 @Composable
-private fun fontLabel(id: String): String =
-    FontChoices.firstOrNull { it.id == id }?.let { if (it.id == FontIds.SYSTEM) stringResource(R.string.font_system) else it.name }
-        ?: stringResource(R.string.font_system)
+private fun fontLabel(fontId: String?): String? = when (fontId) {
+    null -> null
+    FontIds.SYSTEM -> stringResource(R.string.font_system)
+    else -> FontFiles.displayNames[fontId] ?: stringResource(R.string.font_system)
+}
+
+/** "Theme default" follows the theme; a saved choice that Pro no longer backs shows what is really drawn. */
+@Composable
+private fun wallpaperLabel(storedId: String?, showing: Boolean): String = when {
+    storedId == null -> stringResource(R.string.wallpaper_theme_default)
+    storedId == WallpaperPolicy.NONE || !showing -> stringResource(R.string.wallpaper_none)
+    storedId == WallpaperPolicy.CUSTOM -> stringResource(R.string.wallpaper_my_photo)
+    else -> WallpaperPolicy.displayName(storedId)
+}
 
 @Composable
 private fun lockTimeoutLabel(seconds: Int): String = stringResource(
@@ -508,19 +513,6 @@ private fun ClickRow(title: String, subtitle: String?, icon: Int, onClick: () ->
     )
 }
 
-/** A Pro-only control: visible, labelled, and opening the paywall (or the "coming soon" sheet). */
-@Composable
-private fun LockedRow(title: String, icon: Int, onClick: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = { Text(stringResource(R.string.pro_label)) },
-        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
-        trailingContent = { Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.pro_locked)) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-    )
-}
-
 @Composable
 private fun AppearanceRow(current: Appearance, onSelect: (Appearance) -> Unit) {
     val options = listOf(
@@ -537,129 +529,6 @@ private fun AppearanceRow(current: Appearance, onSelect: (Appearance) -> Unit) {
             ) { Text(stringResource(label)) }
         }
     }
-}
-
-private class Swatch(val id: String, val name: String, val background: Color, val surface: Color, val primary: Color, val accent: Color, val locked: Boolean)
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ThemeGrid(selectedId: String, onSelect: (String) -> Unit, onLocked: () -> Unit) {
-    val container = LocalAppContainer.current
-    val context = LocalContext.current
-    val dark = isAppDark(container.settingsState.value?.appearance ?: Appearance.System)
-    val swatches = remember(dark) {
-        buildList {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                add(Swatch(ThemeIds.DYNAMIC, "", scheme.background, scheme.surface, scheme.primary, scheme.tertiary, locked = false))
-            }
-            container.themes.themes.forEach { t ->
-                val p: Palette = t.palette(dark)
-                add(Swatch(t.id, t.name, Color(p.background), Color(p.surface), Color(p.primary), Color(p.accent), locked = t.tier != ThemeTier.Free))
-            }
-        }
-    }
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            swatches.forEach { s ->
-                val name = if (s.id == ThemeIds.DYNAMIC) stringResource(R.string.theme_dynamic) else s.name
-                ThemeSwatch(
-                    name = name,
-                    swatch = s,
-                    selected = s.id == selectedId,
-                    onClick = { if (s.locked) onLocked() else onSelect(s.id) },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeSwatch(name: String, swatch: Swatch, selected: Boolean, onClick: () -> Unit) {
-    val outline = MaterialTheme.colorScheme.outline
-    val ring = MaterialTheme.colorScheme.primary
-    val description = if (swatch.locked) stringResource(R.string.theme_locked_description, name) else name
-    Column(
-        modifier = Modifier
-            .width(76.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = description },
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(76.dp, 56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(swatch.background),
-        ) {
-            // A tiny preview card: surface, primary line, accent dot.
-            Box(
-                Modifier
-                    .padding(10.dp)
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(swatch.surface),
-            ) {
-                Box(Modifier.padding(start = 8.dp, top = 8.dp).size(30.dp, 6.dp).clip(CircleShape).background(swatch.primary))
-                Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(10.dp).clip(CircleShape).background(swatch.accent))
-            }
-            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                drawRoundRect(
-                    color = if (selected) ring else outline,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (if (selected) 3.dp else 1.dp).toPx()),
-                )
-            }
-            if (swatch.locked) {
-                Icon(
-                    painterResource(R.drawable.ic_lock),
-                    contentDescription = null,
-                    tint = swatch.primary,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(14.dp),
-                )
-            }
-        }
-        Text(
-            name,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-}
-
-@Composable
-private fun FontDialog(selectedId: String, onSelect: (String) -> Unit, onLocked: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_font)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                FontChoices.forEach { choice ->
-                    val label = if (choice.id == FontIds.SYSTEM) stringResource(R.string.font_system) else choice.name
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = choice.id == selectedId, role = Role.RadioButton) {
-                                if (choice.free) onSelect(choice.id) else onLocked()
-                            }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = choice.id == selectedId, onClick = null)
-                        Text(label, modifier = Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
-                        if (!choice.free) {
-                            Icon(painterResource(R.drawable.ic_lock), contentDescription = stringResource(R.string.pro_locked), modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 @Composable
@@ -691,27 +560,4 @@ private fun <T> ChoiceDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
-}
-
-/** What a Pro-locked control shows while the paywall is still switched off (spec §4.9). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ProComingSoonSheet(onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_workspace_premium), contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.pro_coming_soon_title), style = MaterialTheme.typography.titleLarge)
-            Text(
-                stringResource(R.string.pro_coming_soon_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) }
-        }
-    }
 }

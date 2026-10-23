@@ -18,10 +18,13 @@ import `in`.vickyapp.mnemo.voice.VoiceRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -56,9 +59,17 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
     val voice get() = container.voice.state
     val canKeepAudio get() = container.voice.canKeepAudio
 
+    /** How long one recording may run: 3 minutes, or 30 with Pro (spec M5.2). */
+    val voiceLimitMs: StateFlow<Long> = container.entitlements.entitlements
+        .map { VoiceLimits.maxDurationMs(it.isPro) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VoiceLimits.FREE_MS)
+
     /** Clips recorded in this editor session. If the entry is thrown away, their files go with it. */
     private val sessionClips = mutableMapOf<String, AudioClip>()
     private var voiceJob: Job? = null
+
+    /** The limit the recording in progress was started with, so its "limit reached" note names the right one. */
+    private var recordingLimitMs = VoiceLimits.FREE_MS
 
     init {
         viewModelScope.launch {
@@ -133,12 +144,13 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
         _state.update { it.copy(voiceBusy = true) }
         voiceJob = viewModelScope.launch {
             val settings = container.settings.settings.first()
+            recordingLimitMs = VoiceLimits.maxDurationMs(container.entitlements.entitlements.value.isPro)
             try {
                 val result = container.voice.record(
                     VoiceRecorder.Config(
                         localeTag = settings.voiceLocale,
                         keepAudio = keepAudio && container.voice.canKeepAudio,
-                        maxDurationMs = VoiceLimits.maxDurationMs(isPro = false),
+                        maxDurationMs = recordingLimitMs,
                         placeholder = placeholder,
                     ),
                 )
@@ -169,7 +181,9 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
             }
             s.copy(draft = draft)
         }
-        if (VoiceRecorder.Notice.LimitReached in result.notices) messageChannel.send(R.string.voice_limit_reached)
+        if (VoiceRecorder.Notice.LimitReached in result.notices) {
+            messageChannel.send(if (recordingLimitMs > VoiceLimits.FREE_MS) R.string.voice_limit_reached_pro else R.string.voice_limit_reached)
+        }
     }
 
     fun removeClip(clip: AudioClip) {

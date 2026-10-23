@@ -29,6 +29,8 @@ class ReminderScheduler(
     private val config: StateFlow<RemoteValues>,
     private val notifier: Notifier,
     private val clock: Clock,
+    /** The reminder sound to use right now, after the Pro and theme rules (spec M5.5). */
+    private val soundId: suspend () -> String,
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
@@ -74,7 +76,7 @@ class ReminderScheduler(
             val today = LocalDate.now(clock)
             // The database is the truth at fire time: the user may have written since the alarm was armed.
             if (!ReminderPlanner.isSkipped(today, entries.datesWithEntriesFrom(today))) {
-                notifier.postReminder(today, ReminderPlanner.pickMessage(config.value.reminderMessages))
+                notifier.postReminder(today, ReminderPlanner.pickMessage(config.value.reminderMessages), soundId())
             }
         }
         scheduleReminder(notBefore = plannedFor.plusSeconds(1))
@@ -84,7 +86,7 @@ class ReminderScheduler(
         val s = settings.settings.first()
         val today = LocalDate.now(clock)
         val matches = if (s.onThisDayEnabled) entries.onThisDay(today) else emptyList()
-        if (OnThisDay.shouldNotify(s.onThisDayEnabled, matches.size)) notifier.postOnThisDay(today, matches.size)
+        if (OnThisDay.shouldNotify(s.onThisDayEnabled, matches.size)) notifier.postOnThisDay(today, matches.size, soundId())
         scheduleOnThisDay(notBefore = plannedFor.plusSeconds(1))
     }
 

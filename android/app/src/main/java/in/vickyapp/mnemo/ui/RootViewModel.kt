@@ -6,6 +6,7 @@ import `in`.vickyapp.mnemo.AppContainer
 import `in`.vickyapp.mnemo.BuildConfig
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.SettingKeys
+import `in`.vickyapp.mnemo.domain.AppearanceState
 import `in`.vickyapp.mnemo.domain.OnboardingDecider
 import `in`.vickyapp.mnemo.domain.UpdateDecision
 import `in`.vickyapp.mnemo.domain.UpdatePolicy
@@ -26,35 +27,47 @@ data class RootState(
     val locked: Boolean,
     val update: UpdateDecision,
     val updateMessage: String,
+    val appearance: AppearanceState,
 )
 
 class RootViewModel(private val container: AppContainer) : ViewModel() {
     /** `null` until settings, the database and the lock decision are all known: the splash screen waits for it. */
     val state: StateFlow<RootState?> = combine(
-        container.settings.settings,
-        container.entries.observeCount(),
-        container.config,
-        container.appLock.locked,
-        container.foregrounds,
-    ) { settings, entryCount, config, locked, _ ->
-        if (locked == null) {
+        combine(
+            container.settings.settings,
+            container.entries.observeCount(),
+            container.config,
+            container.appLock.locked,
+            container.foregrounds,
+        ) { settings, entryCount, config, locked, _ -> Inputs(settings, entryCount, config, locked) },
+        container.appearance,
+    ) { inputs, appearance ->
+        if (inputs.locked == null || appearance == null) {
             null
         } else {
             RootState(
-                settings = settings,
-                showOnboarding = OnboardingDecider.shouldShow(settings.onboardingCompleted, entryCount, settings.restored),
-                locked = locked,
+                settings = inputs.settings,
+                showOnboarding = OnboardingDecider.shouldShow(inputs.settings.onboardingCompleted, inputs.entryCount, inputs.settings.restored),
+                locked = inputs.locked,
                 update = UpdatePolicy.decide(
                     current = BuildConfig.VERSION_CODE,
-                    min = config.minVersionAndroid,
-                    recommended = config.recommendedVersionAndroid,
-                    softPromptAt = settings.updateSoftPromptAt,
+                    min = inputs.config.minVersionAndroid,
+                    recommended = inputs.config.recommendedVersionAndroid,
+                    softPromptAt = inputs.settings.updateSoftPromptAt,
                     now = container.clock.millis(),
                 ),
-                updateMessage = config.updateMessage,
+                updateMessage = inputs.config.updateMessage,
+                appearance = appearance,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private data class Inputs(
+        val settings: AppSettings,
+        val entryCount: Int,
+        val config: `in`.vickyapp.mnemo.domain.RemoteValues,
+        val locked: Boolean?,
+    )
 
     private val deepLinkChannel = Channel<Route>(Channel.BUFFERED)
 

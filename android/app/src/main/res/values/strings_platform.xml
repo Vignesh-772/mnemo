@@ -34,10 +34,8 @@
     <string name="update_restart">Restart</string>
 
     <!-- Notifications. They never contain diary text: anyone holding the phone could read them. -->
-    <string name="channel_reminder">Daily reminder</string>
-    <string name="channel_reminder_description">A gentle nudge to write a line or two</string>
-    <string name="channel_on_this_day">On this day</string>
-    <string name="channel_on_this_day_description">A morning note when you wrote on this date in an earlier year</string>
+    <string name="channel_reminders_named">Reminders · %1$s</string>
+    <string name="channel_reminders_description">Your daily reminder and On this day notes</string>
     <string name="notification_reminder_title">Time for a memory</string>
     <string name="notification_on_this_day_title">On this day</string>
     <plurals name="notification_on_this_day_text">

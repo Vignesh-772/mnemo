@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Paywall, live (spec M5.3). The two CTA forms are the ones the spec spells out. -->
+    <string name="paywall_cta_trial">Start your %1$d-day free trial, then %2$s/month</string>
+    <string name="paywall_cta_subscribe">Subscribe for %1$s/month</string>
+    <string name="paywall_cta_coming_soon">Pro is coming soon</string>
+    <string name="paywall_cta_unavailable">Pro is not available yet</string>
+    <string name="paywall_unavailable_body">Google Play can\'t offer Pro right now. Check your connection and try again, or come back later. Everything you use today stays free.</string>
+    <string name="paywall_try_again">Try again</string>
+    <string name="paywall_fine_print_trial">Free for the first week, then billed monthly through Google Play. Cancel any time in Play Store subscriptions; cancel before the trial ends and you pay nothing.</string>
+    <string name="paywall_fine_print">Billed monthly through Google Play. Cancel any time in Play Store subscriptions.</string>
+    <string name="paywall_restore">Restore purchases</string>
+    <string name="paywall_terms">Terms</string>
+    <string name="paywall_manage">Manage subscription</string>
+    <string name="paywall_you_are_pro">You\'re on Mnemo Pro. Thank you for supporting Mnemo.</string>
+    <string name="paywall_msg_thanks">Welcome to Mnemo Pro. Thank you!</string>
+    <string name="paywall_msg_pending">Your payment is pending. Pro turns on as soon as Google Play confirms it.</string>
+    <string name="paywall_msg_failed">That didn\'t go through. Please try again.</string>
+    <string name="paywall_msg_restored">Your purchases are back.</string>
+    <string name="paywall_msg_nothing_to_restore">Google Play has no Mnemo purchases for this account.</string>
+    <string name="paywall_msg_restore_failed">Couldn\'t reach Google Play. Try again in a moment.</string>
+
+    <string name="settings_pro_active">You\'re on Mnemo Pro</string>
+
+    <!-- Locked items -->
+    <string name="pro_locked_item">%1$s, Pro, locked</string>
+
+    <!-- Theme Store (spec M5.4) -->
+    <string name="store_title">Theme Store</string>
+    <string name="store_section_free">Free</string>
+    <string name="store_section_pro">Pro</string>
+    <string name="store_section_exclusive">Exclusive</string>
+    <string name="store_footer_pro">Pro themes come with Mnemo Pro. Tap one to preview it first.</string>
+    <string name="store_footer_exclusive">Exclusive themes are bought once and are yours to keep, with or without Pro.</string>
+    <string name="store_badge_owned">Owned</string>
+    <string name="store_badge_exclusive">Exclusive</string>
+    <string name="store_buy">Buy</string>
+    <string name="store_try">Try for 24 h</string>
+    <string name="store_trying">Trying %1$s until %2$s</string>
+    <string name="store_on_trial">Trial running</string>
+    <string name="store_note_owned">%1$s is yours. Thank you!</string>
+    <string name="store_note_pending">Your purchase is pending. The theme unlocks as soon as Google Play confirms it.</string>
+    <string name="store_note_failed">That didn\'t go through. Please try again.</string>
+    <string name="store_note_no_ad">No ad is ready right now. Try again in a moment.</string>
+    <!-- Spoken description parts of a card: "Starlight, exclusive, ₹49" -->
+    <string name="store_state_in_use">in use</string>
+    <string name="store_state_exclusive">exclusive, %1$s</string>
+    <string name="store_state_pro_locked">Pro, locked</string>
+
+    <!-- Live preview of a locked item (spec M5.2) -->
+    <string name="preview_apply">Use this</string>
+    <string name="preview_buy_price">Buy for %1$s</string>
+    <string name="preview_unlock">Unlock with Pro</string>
+    <string name="preview_sample_title_1">A slow morning</string>
+    <string name="preview_sample_body_1">Chai on the balcony while the street was still quiet. I want to remember how calm today felt.</string>
+    <string name="preview_sample_title_2">A small win</string>
+    <string name="preview_sample_body_2">Finally finished the thing I had been putting off all week.</string>
+    <string name="preview_your_words">This is how your own words will look.</string>
+
+    <!-- Fonts -->
+    <string name="font_system_hint">Each theme\'s own fonts</string>
+    <string name="font_picker_footer">Tap a locked font to preview it on a sample entry.</string>
+
+    <!-- Wallpapers -->
+    <string name="wallpaper_theme_default">Theme default</string>
+    <string name="wallpaper_none">None</string>
+    <string name="wallpaper_my_photo">My photo</string>
+    <string name="wallpaper_choose_photo">Choose a photo</string>
+    <string name="wallpaper_change_photo">Change photo</string>
+    <string name="wallpaper_remove_photo">Remove photo</string>
+    <string name="wallpaper_bad_picture">That picture couldn\'t be used. Try another one.</string>
+    <string name="wallpaper_footer">Wallpapers sit behind your timeline and editor. Your own photo is copied into Mnemo and stays on this phone.</string>
+    <string name="wallpaper_description">Wallpaper: %1$s</string>
+    <string name="wallpaper_locked_description">Wallpaper: %1$s, Pro, locked</string>
+
+    <!-- Notification sounds (spec M5.5) -->
+    <string name="sound_automatic">Automatic</string>
+    <string name="sound_automatic_hint">Your theme\'s sound if it has one, otherwise %1$s</string>
+    <string name="sound_free">Free for everyone</string>
+    <string name="sound_chime">Chime</string>
+    <string name="sound_bell">Bell</string>
+    <string name="sound_harp">Harp</string>
+    <string name="sound_marimba">Marimba</string>
+    <string name="sound_wind">Wind</string>
+    <string name="sound_piano">Piano</string>
+    <string name="sound_drop">Drop</string>
+    <string name="sound_play">Play sound</string>
+    <string name="sound_preview_hint">This sound comes with Mnemo Pro. Unlock it to use it for your reminders.</string>
+    <string name="sound_picker_footer">Plays for your daily reminder and On this day notes. Tap a sound to hear it.</string>
+
+    <!-- Voice note length with Pro (spec M5.2) -->
+    <string name="voice_limit_reached_pro">That\'s the 30-minute limit. Stopped gently.</string>
+
+    <!-- Ads (spec M5.6) -->
+    <string name="ad_sponsored">Sponsored</string>
+    <string name="ad_description">Sponsored: %1$s</string>
+    <string name="ad_choices_hint">Why am I seeing this ad?</string>
+</resources>

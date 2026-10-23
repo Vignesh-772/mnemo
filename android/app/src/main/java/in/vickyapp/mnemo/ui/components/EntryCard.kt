@@ -38,6 +38,7 @@ import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.EntryPreview
 import `in`.vickyapp.mnemo.domain.Mood
 import `in`.vickyapp.mnemo.domain.Place
+import `in`.vickyapp.mnemo.ui.theme.cardSurfaceColor
 
 /** What the long-press menu and the swipe gestures can do to an entry (spec §4.2). */
 class EntryActions(val onToggleStar: () -> Unit, val onDelete: () -> Unit)
@@ -97,7 +98,7 @@ fun EntryCard(
 
     Box(modifier) {
         OutlinedCard(
-            colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.outlinedCardColors(containerColor = cardSurfaceColor()),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) {
             Column(

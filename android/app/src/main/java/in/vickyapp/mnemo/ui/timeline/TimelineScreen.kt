@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
@@ -61,16 +62,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.google.android.gms.ads.nativead.NativeAd
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import `in`.vickyapp.mnemo.R
 import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
+import `in`.vickyapp.mnemo.domain.AdFeed
 import `in`.vickyapp.mnemo.domain.DayLabel
 import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.EntryPreview
 import `in`.vickyapp.mnemo.ui.components.EntryActions
 import `in`.vickyapp.mnemo.ui.components.EntryCard
 import `in`.vickyapp.mnemo.ui.components.rememberDayFormatter
+import `in`.vickyapp.mnemo.ui.theme.WallpaperScreen
+import `in`.vickyapp.mnemo.ui.theme.pageBandColor
+import `in`.vickyapp.mnemo.ui.theme.wallpaperPanel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -81,14 +87,16 @@ fun TimelineScreen(
     onOpenEntry: (String) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val ads by viewModel.ads.collectAsStateWithLifecycle()
     val showCoachMark by viewModel.showSpeakCoachMark.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Entry?>(null) }
     val formatDay = rememberDayFormatter()
 
+    WallpaperScreen {
     Scaffold(
         // The root scaffold already pads for the navigation bar.
         contentWindowInsets = WindowInsets(0),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             CenterAlignedTopAppBar(
                 colors = mnemoTopBarColors(),
@@ -114,7 +122,9 @@ fun TimelineScreen(
         when {
             !state.loaded -> Box(Modifier.fillMaxSize().padding(padding))
             state.groups.isEmpty() -> EmptyTimeline(Modifier.padding(padding), onWrite)
-            else -> LazyColumn(
+            else -> {
+            val feed = remember(state.groups, ads) { buildFeed(state.groups, ads) }
+            LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -128,30 +138,35 @@ fun TimelineScreen(
                         )
                     }
                 }
-                state.groups.forEach { group ->
-                    stickyHeader(key = "header-${group.date}") {
+                feed.forEach { section ->
+                    stickyHeader(key = "header-${section.group.date}") {
                         DayHeader(
-                            text = when (val label = group.label) {
+                            text = when (val label = section.group.label) {
                                 DayLabel.Today -> stringResource(R.string.day_today)
                                 DayLabel.Yesterday -> stringResource(R.string.day_yesterday)
                                 is DayLabel.On -> formatDay(label)
                             },
                         )
                     }
-                    items(group.entries, key = { it.id }) { entry ->
-                        SwipeableEntry(
-                            entry = entry,
-                            onClick = { onOpenEntry(entry.id) },
-                            onToggleStar = { viewModel.toggleStar(entry) },
-                            onRequestDelete = { pendingDelete = entry },
-                            modifier = Modifier.padding(horizontal = 20.dp),
-                        )
+                    items(section.rows, key = { it.key }) { row ->
+                        when (row) {
+                            is FeedRow.Item -> SwipeableEntry(
+                                entry = row.entry,
+                                onClick = { onOpenEntry(row.entry.id) },
+                                onToggleStar = { viewModel.toggleStar(row.entry) },
+                                onRequestDelete = { pendingDelete = row.entry },
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                            )
+                            is FeedRow.Sponsored -> NativeAdCard(row.ad, Modifier.padding(horizontal = 20.dp))
+                        }
                     }
                 }
                 // Room for the two buttons, so the last card is never hidden behind them.
                 item { Spacer(Modifier.height(168.dp)) }
             }
+            }
         }
+    }
     }
 
     pendingDelete?.let { entry ->
@@ -173,7 +188,7 @@ private fun DayHeader(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
+            .background(pageBandColor())
             .padding(horizontal = 20.dp, vertical = 8.dp)
             .semantics { heading() },
     )
@@ -219,6 +234,11 @@ private fun EmptyTimeline(modifier: Modifier, onWrite: () -> Unit) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Over a wallpaper the invitation sits on a panel, so it stays readable on any picture.
+        Column(
+            Modifier.wallpaperPanel(MaterialTheme.shapes.large, padding = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         Icon(
             painterResource(R.drawable.ic_menu_book),
             contentDescription = null,
@@ -230,6 +250,36 @@ private fun EmptyTimeline(modifier: Modifier, onWrite: () -> Unit) {
             stringResource(R.string.timeline_empty),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
+        )
+        }
+    }
+}
+
+/** One row of the Timeline: an entry, or a native ad that sits between two entries (spec M5.6). */
+private sealed interface FeedRow {
+    val key: String
+
+    data class Item(val entry: Entry) : FeedRow {
+        override val key: String get() = entry.id
+    }
+
+    data class Sponsored(val ordinal: Int, val ad: NativeAd) : FeedRow {
+        override val key: String get() = "ad-$ordinal"
+    }
+}
+
+private class FeedSection(val group: DayGroup, val rows: List<FeedRow>)
+
+/** Days of entries with the ad cards woven in. All the placement rules live in [AdFeed]. */
+private fun buildFeed(groups: List<DayGroup>, ads: TimelineAds): List<FeedSection> {
+    val slots = AdFeed.slots(groups.map { it.entries.size }, ads.interval, ads.ads.size)
+    return groups.mapIndexed { g, group ->
+        FeedSection(
+            group,
+            group.entries.flatMapIndexed { i, entry ->
+                val ordinal = slots[g][i]
+                listOfNotNull(FeedRow.Item(entry), ordinal?.let { FeedRow.Sponsored(it, ads.ads[it]) })
+            },
         )
     }
 }

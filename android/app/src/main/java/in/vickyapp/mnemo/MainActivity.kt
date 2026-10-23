@@ -74,8 +74,8 @@ class MainActivity : FragmentActivity() {
                 MnemoTheme(
                     catalog = container.themes,
                     fonts = container.fonts,
-                    themeId = settings.themeId,
-                    fontId = settings.fontId,
+                    themeId = current.appearance.themeId,
+                    fontId = current.appearance.fontId,
                     dark = dark,
                 ) {
                     MnemoRoot(root, current)
@@ -92,8 +92,14 @@ class MainActivity : FragmentActivity() {
 
     override fun onResume() {
         super.onResume()
+        container.ads.attach(this)
         // Picks an interrupted in-app update back up, or reports one that finished while we were away.
         lifecycleScope.launch { container.updater.resume(this@MainActivity) }
+    }
+
+    override fun onPause() {
+        container.ads.detach(this)
+        super.onPause()
     }
 
     private fun handleIntent(intent: Intent?) {

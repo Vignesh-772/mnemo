@@ -10,6 +10,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import `in`.vickyapp.mnemo.data.EntryRepository
+import `in`.vickyapp.mnemo.data.WallpaperStore
 import `in`.vickyapp.mnemo.data.audio.AudioStore
 import `in`.vickyapp.mnemo.data.db.DatabaseFactory
 import `in`.vickyapp.mnemo.data.db.MnemoDatabase
@@ -17,6 +18,9 @@ import `in`.vickyapp.mnemo.data.security.KeystoreKeyWrapper
 import `in`.vickyapp.mnemo.data.security.PassphraseStore
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.SettingsRepository
+import `in`.vickyapp.mnemo.domain.AppearanceResolver
+import `in`.vickyapp.mnemo.domain.AppearanceState
+import `in`.vickyapp.mnemo.domain.Entitlements
 import `in`.vickyapp.mnemo.domain.RemoteValues
 import `in`.vickyapp.mnemo.location.LocationService
 import `in`.vickyapp.mnemo.platform.AppLockController
@@ -26,6 +30,11 @@ import `in`.vickyapp.mnemo.platform.InAppUpdater
 import `in`.vickyapp.mnemo.platform.ReviewCoordinator
 import `in`.vickyapp.mnemo.platform.Sharing
 import `in`.vickyapp.mnemo.platform.SystemDefaultClock
+import `in`.vickyapp.mnemo.platform.ads.AdsService
+import `in`.vickyapp.mnemo.platform.billing.BillingGateway
+import `in`.vickyapp.mnemo.platform.billing.EntitlementCache
+import `in`.vickyapp.mnemo.platform.billing.EntitlementStore
+import `in`.vickyapp.mnemo.platform.billing.PlayBillingGateway
 import `in`.vickyapp.mnemo.platform.createFirebaseServices
 import `in`.vickyapp.mnemo.reminders.Notifier
 import `in`.vickyapp.mnemo.reminders.ReminderScheduler
@@ -35,6 +44,11 @@ import `in`.vickyapp.mnemo.voice.VoiceRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +70,15 @@ import java.util.Locale
 class AppContainer(private val app: Application) {
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val clock: Clock = SystemDefaultClock
+
+    private val _today = MutableStateFlow(LocalDate.now(clock))
+    private val _foregrounds = MutableStateFlow(0)
+
+    /** Counts trips to the foreground, so time-based rules (such as the update snooze) are re-checked on each. */
+    val foregrounds: StateFlow<Int> = _foregrounds
+
+    /** Today's date, refreshed whenever the app comes to the foreground so headers roll over at midnight. */
+    val today: StateFlow<LocalDate> = _today
 
     private val settingsStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
@@ -94,8 +117,81 @@ class AppContainer(private val app: Application) {
     ) { remote, overrides -> if (BuildConfig.DEBUG) remote.withOverrides(overrides) else remote }
         .stateIn(applicationScope, SharingStarted.Eagerly, RemoteValues())
 
+    // ---- M5: Pro, entitlements, appearance ----
+
+    val wallpapers = WallpaperStore(File(app.filesDir, "wallpaper"), app.contentResolver)
+
+    private val billing: BillingGateway by lazy { PlayBillingGateway(app) }
+
+    private val entitlementCache = object : EntitlementCache {
+        override val cached: Flow<Entitlements> = settings.settings.map { it.cachedEntitlements }.distinctUntilChanged()
+
+        override suspend fun save(entitlements: Entitlements) = settings.saveEntitlements(entitlements)
+    }
+
+    val entitlements: EntitlementStore by lazy {
+        EntitlementStore(
+            gateway = billing,
+            cache = entitlementCache,
+            debugOverrides = settings.settings.map { it.debugOverrides }.distinctUntilChanged(),
+            catalog = themes,
+            clock = clock,
+            allowPretend = BuildConfig.DEBUG,
+            scope = applicationScope,
+            ticks = foregrounds,
+        )
+    }
+
+    val ads: AdsService by lazy {
+        AdsService(app, settings, config, entitlements.entitlements, foregrounds, clock, applicationScope)
+    }
+
+    /** Emits the current time now, and again the moment a running theme trial ends, so the look reverts on time. */
+    private val trialClock: Flow<Long> = settings.settings.map { it.themeTrial }.distinctUntilChanged().flatMapLatest { trial ->
+        flow {
+            emit(clock.millis())
+            if (trial != null) {
+                val wait = trial.untilMs - clock.millis()
+                if (wait > 0) {
+                    delay(wait + 50)
+                    emit(clock.millis())
+                }
+            }
+        }
+    }
+
+    private fun resolveAppearance(s: AppSettings, e: Entitlements, photoVersion: Long, now: Long): AppearanceState =
+        AppearanceResolver.resolve(
+            selectedThemeId = s.themeId,
+            storedFontId = s.fontId,
+            storedWallpaperId = s.wallpaperId,
+            storedSoundId = s.notificationSoundId,
+            trial = s.themeTrial,
+            entitlements = e,
+            catalog = themes,
+            now = now,
+            hasCustomPhoto = photoVersion != 0L,
+            dynamicAvailable = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S,
+        )
+
+    /** Theme, font, wallpaper and reminder sound after every Pro, purchase and trial rule (spec M5.2, M5.4). */
+    val appearance: StateFlow<AppearanceState?> = combine(
+        settings.settings,
+        entitlements.entitlements,
+        wallpapers.version,
+        trialClock,
+    ) { s, e, photoVersion, now -> resolveAppearance(s, e, photoVersion, now) }
+        .stateIn(applicationScope, SharingStarted.Eagerly, null)
+
     val notifier = Notifier(app)
-    val reminders: ReminderScheduler by lazy { ReminderScheduler(app, settings, entries, config, notifier, clock) }
+    val reminders: ReminderScheduler by lazy {
+        ReminderScheduler(
+            app, settings, entries, config, notifier, clock,
+            // Read from storage rather than from [appearance], which may not have its first answer yet when an alarm
+            // wakes a cold process.
+            soundId = { resolveAppearance(settings.settings.first(), entitlements.current(), wallpapers.version.value, clock.millis()).soundId },
+        )
+    }
     val location = LocationService(app)
     val voice = VoiceRecorder(app, audioStore, clock)
     val appLock = AppLockController { SystemClock.elapsedRealtime() }
@@ -103,18 +199,9 @@ class AppContainer(private val app: Application) {
     val crashMarker = CrashMarker(File(app.filesDir, "last_run_crashed"))
     val review: ReviewCoordinator by lazy { ReviewCoordinator(app, settings, entries, config, crashMarker, clock) }
 
-    private val _today = MutableStateFlow(LocalDate.now(clock))
-    private val _foregrounds = MutableStateFlow(0)
-
-    /** Counts trips to the foreground, so time-based rules (such as the update snooze) are re-checked on each. */
-    val foregrounds: StateFlow<Int> = _foregrounds
-
-    /** Today's date, refreshed whenever the app comes to the foreground so headers roll over at midnight. */
-    val today: StateFlow<LocalDate> = _today
-
     fun start() {
         crashMarker.install()
-        notifier.createChannels()
+        notifier.removeLegacyChannels()
         Sharing.sweepExports(app)
         sweepScratchRecordings()
 
@@ -154,6 +241,10 @@ class AppContainer(private val app: Application) {
             firebase.remoteConfig.fetchAndActivate()
             firebase.remoteConfig.startListening()
         }
+        // Spec M5.1: ask Play what the person holds at launch and each time the app comes to the front, and
+        // again whenever Play says a purchase changed (for example a pending one was approved).
+        applicationScope.launch { foregrounds.collect { entitlements.refresh() } }
+        applicationScope.launch { billing.purchaseUpdates.collect { entitlements.refresh() } }
     }
 
     /** Recordings are written to the cache first; a crash mid-recording leaves one behind. */

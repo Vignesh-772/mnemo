@@ -8,7 +8,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import `in`.vickyapp.mnemo.domain.DebugOverrides
+import `in`.vickyapp.mnemo.domain.Entitlements
+import `in`.vickyapp.mnemo.domain.ThemeTrial
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -40,6 +43,17 @@ object SettingKeys {
 
     /** Not in the spec's list: the "Tap to speak your first memory" coach mark must show only once. */
     val CoachSpeakShown = booleanPreferencesKey("coach_speak_shown")
+
+    // M5. The names match iOS, which keeps the same four settings.
+    val ThemeTrialId = stringPreferencesKey("theme_trial_id")
+    val ThemeTrialUntil = longPreferencesKey("theme_trial_until")
+    val WallpaperId = stringPreferencesKey("wallpaper_id")
+    val NotificationSoundId = stringPreferencesKey("notification_sound_id")
+
+    // The entitlement cache (spec M5.1): what Play last said, so Pro keeps working offline.
+    val EntitlementPro = booleanPreferencesKey("entitlement_pro")
+    val EntitlementOwned = stringSetPreferencesKey("entitlement_owned")
+    val EntitlementCheckedAt = longPreferencesKey("entitlement_checked_at")
 }
 
 class SettingsRepository(
@@ -61,6 +75,30 @@ class SettingsRepository(
 
     suspend fun setDebugOverrides(overrides: DebugOverrides?) =
         set(SettingKeys.DebugOverrides, overrides?.encode())
+
+    /** Replaces the cached store answer in one write, so a reader never sees Pro with the old check time. */
+    suspend fun saveEntitlements(entitlements: Entitlements) {
+        store.edit {
+            it[SettingKeys.EntitlementPro] = entitlements.isPro
+            it[SettingKeys.EntitlementOwned] = entitlements.ownedProducts
+            if (entitlements.checkedAt == null) it.remove(SettingKeys.EntitlementCheckedAt)
+            else it[SettingKeys.EntitlementCheckedAt] = entitlements.checkedAt
+        }
+    }
+
+    suspend fun startThemeTrial(trial: ThemeTrial) {
+        store.edit {
+            it[SettingKeys.ThemeTrialId] = trial.themeId
+            it[SettingKeys.ThemeTrialUntil] = trial.untilMs
+        }
+    }
+
+    suspend fun clearThemeTrial() {
+        store.edit {
+            it.remove(SettingKeys.ThemeTrialId)
+            it.remove(SettingKeys.ThemeTrialUntil)
+        }
+    }
 
     /** Spec §3: `first_launch_at` is set once, on the first launch, and never moved. */
     suspend fun ensureFirstLaunch(nowMs: Long) {
@@ -90,6 +128,14 @@ class SettingsRepository(
             updateSoftPromptAt = this[SettingKeys.UpdateSoftPromptAt],
             debugOverrides = DebugOverrides.decode(this[SettingKeys.DebugOverrides]),
             coachSpeakShown = this[SettingKeys.CoachSpeakShown] ?: defaults.coachSpeakShown,
+            themeTrial = ThemeTrial.of(this[SettingKeys.ThemeTrialId], this[SettingKeys.ThemeTrialUntil]),
+            wallpaperId = this[SettingKeys.WallpaperId],
+            notificationSoundId = this[SettingKeys.NotificationSoundId],
+            cachedEntitlements = Entitlements(
+                isPro = this[SettingKeys.EntitlementPro] ?: false,
+                ownedProducts = this[SettingKeys.EntitlementOwned] ?: emptySet(),
+                checkedAt = this[SettingKeys.EntitlementCheckedAt],
+            ),
         )
     }
 

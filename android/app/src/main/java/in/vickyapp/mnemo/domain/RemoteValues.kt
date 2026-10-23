@@ -68,6 +68,9 @@ data class RemoteValues(
             minVersionAndroid = overrides.minVersion ?: minVersionAndroid,
             recommendedVersionAndroid = overrides.recommendedVersion ?: recommendedVersionAndroid,
             paywallEnabled = overrides.paywallEnabled ?: paywallEnabled,
+            adsEnabled = overrides.adsEnabled ?: adsEnabled,
+            adsGraceDays = overrides.adsGraceDays ?: adsGraceDays,
+            adsFeedInterval = overrides.adsFeedInterval ?: adsFeedInterval,
         )
     }
 
@@ -120,12 +123,20 @@ data class RemoteValues(
     }
 }
 
-/** The Debug menu's overrides (spec §4.8); null means "leave Remote Config alone". */
+/**
+ * The Debug menu's overrides (spec §4.8); null means "leave Remote Config alone". The last two pretend to be
+ * Pro and to own exclusive themes, so the gating can be smoke-tested without a store.
+ */
 @Serializable
 data class DebugOverrides(
     val minVersion: Int? = null,
     val recommendedVersion: Int? = null,
     val paywallEnabled: Boolean? = null,
+    val adsEnabled: Boolean? = null,
+    val adsGraceDays: Int? = null,
+    val adsFeedInterval: Int? = null,
+    val pretendPro: Boolean = false,
+    val pretendOwned: List<String> = emptyList(),
 ) {
     fun encode(): String = Json.encodeToString(serializer(), this)
 

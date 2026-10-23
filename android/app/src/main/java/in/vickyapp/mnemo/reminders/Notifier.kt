@@ -5,9 +5,12 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -23,17 +26,37 @@ import java.time.LocalDate
 class Notifier(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    fun createChannels() {
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_REMINDER, context.getString(R.string.channel_reminder), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = context.getString(R.string.channel_reminder_description)
-            },
-        )
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ON_THIS_DAY, context.getString(R.string.channel_on_this_day), NotificationManager.IMPORTANCE_LOW).apply {
-                description = context.getString(R.string.channel_on_this_day_description)
-            },
-        )
+    /** Version 1 had one channel per notification; sounds now live in per-sound channels (spec M5.5). */
+    fun removeLegacyChannels() {
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_REMINDER)
+        manager.deleteNotificationChannel(LEGACY_CHANNEL_ON_THIS_DAY)
+    }
+
+    /**
+     * The channel that plays [soundId], created the first time it is needed. A channel's sound is fixed once it
+     * exists (only the person can change it, in system settings), which is why every sound has a channel of its
+     * own instead of one channel being edited.
+     */
+    private fun channelFor(soundId: String): String {
+        val id = channelId(soundId)
+        if (manager.getNotificationChannel(id) != null) return id
+        val channel = NotificationChannel(
+            id,
+            context.getString(R.string.channel_reminders_named, context.getString(SoundFiles.nameRes(soundId))),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = context.getString(R.string.channel_reminders_description)
+            SoundFiles.rawRes(soundId)?.let { res ->
+                val uri = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/$res")
+                val attributes = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                setSound(uri, attributes)
+            }
+        }
+        manager.createNotificationChannel(channel)
+        return id
     }
 
     /** Whether the OS would show a notification right now (permission granted on Android 13+, channel not blocked). */
@@ -43,20 +66,22 @@ class Notifier(private val context: Context) {
         return permitted && manager.areNotificationsEnabled()
     }
 
-    fun postReminder(day: LocalDate, message: String) {
+    fun postReminder(day: LocalDate, message: String, soundId: String) {
+        if (!canPost()) return
         post(
             tag = "reminder-$day",
             id = ID_REMINDER,
-            notification = build(CHANNEL_REMINDER, context.getString(R.string.notification_reminder_title), message, openEditor = true),
+            notification = build(channelFor(soundId), context.getString(R.string.notification_reminder_title), message, openEditor = true),
         )
     }
 
-    fun postOnThisDay(day: LocalDate, count: Int) {
+    fun postOnThisDay(day: LocalDate, count: Int, soundId: String) {
+        if (!canPost()) return
         val text = context.resources.getQuantityString(R.plurals.notification_on_this_day_text, count, count)
         post(
             tag = "onthisday-$day",
             id = ID_ON_THIS_DAY,
-            notification = build(CHANNEL_ON_THIS_DAY, context.getString(R.string.notification_on_this_day_title), text, openEditor = false),
+            notification = build(channelFor(soundId), context.getString(R.string.notification_on_this_day_title), text, openEditor = false),
         )
     }
 
@@ -97,8 +122,11 @@ class Notifier(private val context: Context) {
     }
 
     companion object {
-        const val CHANNEL_REMINDER = "reminder"
-        const val CHANNEL_ON_THIS_DAY = "on_this_day"
+        /** `reminders_chime`, `reminders_harp`, ... (spec M5.5). */
+        fun channelId(soundId: String) = "reminders_$soundId"
+
+        private const val LEGACY_CHANNEL_REMINDER = "reminder"
+        private const val LEGACY_CHANNEL_ON_THIS_DAY = "on_this_day"
         private const val ID_REMINDER = 1001
         private const val ID_ON_THIS_DAY = 1002
         private const val REQUEST_OPEN_EDITOR = 2001

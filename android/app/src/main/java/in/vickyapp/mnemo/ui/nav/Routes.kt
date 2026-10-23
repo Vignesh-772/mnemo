@@ -19,6 +19,15 @@ sealed interface Route {
     @Serializable data class Detail(val entryId: String) : Route
     @Serializable data object Paywall : Route
     @Serializable data object Licenses : Route
+
+    // M5: the store, the pickers, and the live preview of whatever is locked.
+    @Serializable data object ThemeStore : Route
+    @Serializable data object FontPicker : Route
+    @Serializable data object WallpaperPicker : Route
+    @Serializable data object SoundPicker : Route
+
+    /** What a locked item looks like applied to a sample entry. [kind] is one of [PreviewKind]. */
+    @Serializable data class ProPreview(val kind: String, val id: String) : Route
 }
 
 /** The four bottom-navigation destinations of spec §4. */
@@ -27,4 +36,12 @@ enum class TopLevel(val route: Route, @StringRes val label: Int, @DrawableRes va
     Calendar(Route.Calendar, R.string.nav_calendar, R.drawable.ic_calendar_month),
     Search(Route.Search, R.string.nav_search, R.drawable.ic_search),
     Settings(Route.Settings, R.string.nav_settings, R.drawable.ic_settings),
+}
+
+/** The kinds of locked item a [Route.ProPreview] can show (spec M5.2). */
+object PreviewKind {
+    const val THEME = "theme"
+    const val FONT = "font"
+    const val WALLPAPER = "wallpaper"
+    const val SOUND = "sound"
 }

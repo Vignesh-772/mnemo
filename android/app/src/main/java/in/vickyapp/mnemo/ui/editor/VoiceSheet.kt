@@ -79,6 +79,7 @@ fun VoiceSheet(
     canKeepAudio: Boolean,
     keepAudioInitially: Boolean,
     busy: Boolean,
+    limitMs: Long,
     onStart: (keepAudio: Boolean, placeholder: String) -> Unit,
     onStop: () -> Unit,
     onDismiss: () -> Unit,
@@ -126,7 +127,7 @@ fun VoiceSheet(
         ) {
             Text(stringResource(R.string.voice_title), style = MaterialTheme.typography.titleLarge)
 
-            val limit = formatDuration(VoiceLimits.FREE_MS)
+            val limit = formatDuration(limitMs)
             Text(
                 stringResource(R.string.voice_timer, formatDuration(state.elapsedMs), limit),
                 style = MaterialTheme.typography.titleMedium,
@@ -156,7 +157,7 @@ fun VoiceSheet(
                 )
             }
 
-            state.notice?.let { Text(noticeText(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+            state.notice?.let { Text(noticeText(it, limitMs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
 
             RecordButton(
                 recording = recording,
@@ -189,9 +190,10 @@ fun VoiceSheet(
 }
 
 @Composable
-private fun noticeText(notice: VoiceRecorder.Notice): String = stringResource(
+private fun noticeText(notice: VoiceRecorder.Notice, limitMs: Long): String = stringResource(
     when (notice) {
-        VoiceRecorder.Notice.LimitReached -> R.string.voice_limit_reached
+        VoiceRecorder.Notice.LimitReached ->
+            if (limitMs > VoiceLimits.FREE_MS) R.string.voice_limit_reached_pro else R.string.voice_limit_reached
         VoiceRecorder.Notice.TranscriptionUnavailable -> R.string.voice_transcription_unavailable
         VoiceRecorder.Notice.TranscriptionFailed -> R.string.voice_transcription_failed
         VoiceRecorder.Notice.AudioUnavailable -> R.string.voice_audio_unavailable

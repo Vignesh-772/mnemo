@@ -11,6 +11,15 @@ object AppLinks {
     /** Kept in one place on purpose: the final URL comes from M3 (spec §4.8). */
     const val PRIVACY_POLICY_URL = "https://mnemo-vickyapp.web.app/privacy"
 
+    /**
+     * The paywall's terms link. Mnemo has no terms of its own, so it points at Google Play's, which cover
+     * subscriptions bought through it (iOS does the same with Apple's standard agreement).
+     */
+    const val TERMS_URL = "https://play.google.com/about/play-terms/"
+
+    /** Cancelling, pausing or changing the subscription happens in the Play subscription centre (spec M5.3). */
+    const val MANAGE_SUBSCRIPTION_URL = "https://play.google.com/store/account/subscriptions?sku=pro_monthly&package=$PACKAGE"
+
     const val MARKET_URL = "market://details?id=$PACKAGE"
     const val PLAY_URL = "https://play.google.com/store/apps/details?id=$PACKAGE"
 }

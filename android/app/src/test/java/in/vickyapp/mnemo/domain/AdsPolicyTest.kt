@@ -132,4 +132,43 @@ class AdFeedTest {
         assertEquals(0, AdFeed.adCount(entryCount = 50, interval = -3))
         assertEquals(0, AdFeed.adCount(entryCount = -1, interval = 8))
     }
+
+    @Test
+    fun `slots lay the ads across the days of the Timeline by the same rule`() {
+        // Three days of 3 entries each, an ad after every 4 entries: after entry 4 (day 2's 1st) and entry 8 (day 3's 2nd).
+        val slots = AdFeed.slots(groupSizes = listOf(3, 3, 3), interval = 4, availableAds = 5)
+        assertEquals("one slot per entry, in day order", listOf(3, 3, 3), slots.map { it.size })
+        assertEquals("day 1 has no ad", listOf(null, null, null), slots[0])
+        assertEquals("the 4th entry overall is day 2's first", listOf(0, null, null), slots[1])
+        assertEquals("the 8th entry overall is day 3's second", listOf(null, 1, null), slots[2])
+    }
+
+    @Test
+    fun `slots never put an ad after the last entry of the feed`() {
+        val slots = AdFeed.slots(groupSizes = listOf(2, 2), interval = 4, availableAds = 3)
+        assertEquals("the 4th and last entry would end the feed with an ad", listOf(listOf(null, null), listOf(null, null)), slots)
+    }
+
+    @Test
+    fun `slots hand out only as many ads as are loaded`() {
+        val slots = AdFeed.slots(groupSizes = listOf(10), interval = 2, availableAds = 2)
+        assertEquals("a third ad would reuse a loaded ad, which can sit in one place only", 2, slots[0].filterNotNull().size)
+        assertEquals(listOf(0, 1), slots[0].filterNotNull())
+    }
+
+    @Test
+    fun `slots without any loaded ad stay empty`() {
+        val slots = AdFeed.slots(groupSizes = listOf(5, 5), interval = 2, availableAds = 0)
+        assertTrue("nothing to show", slots.flatten().all { it == null })
+    }
+
+    @Test
+    fun `slots agree with positions on how many ads there are`() {
+        val groups = listOf(4, 1, 7, 3)
+        val total = groups.sum()
+        for (interval in 1..9) {
+            val placed = AdFeed.slots(groups, interval, availableAds = 99).flatten().filterNotNull().size
+            assertEquals("interval $interval over $total entries", AdFeed.adCount(total, interval), placed)
+        }
+    }
 }

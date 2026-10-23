@@ -63,6 +63,9 @@ object WallpaperPolicy {
     const val NONE = "none"
     const val CUSTOM = "custom"
 
+    /** "dot-grid" is shown as "Dot grid": the bundled pictures are named by their file. */
+    fun displayName(id: String): String = id.replace('-', ' ').replaceFirstChar { it.titlecase() }
+
     /**
      * [stored] is the `wallpaper_id` setting: null follows the theme, `"none"` turns the wallpaper off,
      * `"custom"` is the person's photo, anything else a bundled id. A choice that needs Pro falls back to

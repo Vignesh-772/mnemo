@@ -1,6 +1,8 @@
 package `in`.vickyapp.mnemo.data.settings
 
 import `in`.vickyapp.mnemo.domain.DebugOverrides
+import `in`.vickyapp.mnemo.domain.Entitlements
+import `in`.vickyapp.mnemo.domain.ThemeTrial
 import java.time.LocalTime
 
 enum class Appearance(val wire: String) {
@@ -36,6 +38,14 @@ data class AppSettings(
     val updateSoftPromptAt: Long? = null,
     val debugOverrides: DebugOverrides? = null,
     val coachSpeakShown: Boolean = false,
+    /** M5: the running 24-hour theme trial, if any (`theme_trial_id` and `theme_trial_until`). */
+    val themeTrial: ThemeTrial? = null,
+    /** M5: null follows the theme; `"none"`, `"custom"` or a bundled wallpaper id otherwise. */
+    val wallpaperId: String? = null,
+    /** M5: null follows the theme's own sound, then the chime. */
+    val notificationSoundId: String? = null,
+    /** M5: what the store last said, kept for offline use (trusted for 7 days, see [Entitlements.trusted]). */
+    val cachedEntitlements: Entitlements = Entitlements.FREE,
 ) {
     companion object {
         val DEFAULT_REMINDER_TIME: LocalTime = LocalTime.of(21, 0)

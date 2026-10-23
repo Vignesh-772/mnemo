@@ -50,6 +50,21 @@ object AdFeed {
         return entriesSoFar / interval - 1
     }
 
+    /**
+     * The ad that follows each entry, group by group (a group is one day of the Timeline): for every entry, the
+     * ordinal of the ad card placed after it, or null. [groupSizes] are the entry counts of the groups in order.
+     * Only [availableAds] ordinals are handed out, because one loaded ad can be on screen in one place only.
+     */
+    fun slots(groupSizes: List<Int>, interval: Int, availableAds: Int): List<List<Int?>> {
+        val total = groupSizes.sum()
+        var before = 0
+        return groupSizes.map { size ->
+            val start = before
+            before += size
+            List(size) { i -> adOrdinal(start + i, total, interval)?.takeIf { it < availableAds } }
+        }
+    }
+
     /** Indexes into the combined list of entries and ads where ad cards sit. */
     fun positions(entryCount: Int, interval: Int): List<Int> {
         val result = mutableListOf<Int>()

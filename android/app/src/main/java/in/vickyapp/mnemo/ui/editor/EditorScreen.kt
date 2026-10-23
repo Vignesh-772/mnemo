@@ -62,6 +62,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -79,6 +81,8 @@ import `in`.vickyapp.mnemo.ui.components.MoodRow
 import `in`.vickyapp.mnemo.ui.components.displayLabel
 import `in`.vickyapp.mnemo.ui.components.formatDuration
 import `in`.vickyapp.mnemo.ui.components.rememberLongDateFormatter
+import `in`.vickyapp.mnemo.ui.theme.WallpaperScreen
+import `in`.vickyapp.mnemo.ui.theme.wallpaperPanel
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -96,6 +100,7 @@ fun EditorScreen(
     onSaved: (Entry) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val voiceLimitMs by viewModel.voiceLimitMs.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var datePickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -114,9 +119,10 @@ fun EditorScreen(
         viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it)) }
     }
 
+    WallpaperScreen {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
@@ -143,42 +149,50 @@ fun EditorScreen(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                MetaRow(
-                    state = state,
-                    onPickDate = { datePickerOpen = true },
-                    viewModel = viewModel,
-                )
-                MoodRow(selected = state.draft.mood, onSelect = viewModel::setMood)
+                // Over a wallpaper each group sits on a panel (spec M5.4); on the plain page these are just columns.
+                Column(Modifier.wallpaperPanel(MaterialTheme.shapes.medium, padding = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    MetaRow(
+                        state = state,
+                        onPickDate = { datePickerOpen = true },
+                        viewModel = viewModel,
+                    )
+                    MoodRow(selected = state.draft.mood, onSelect = viewModel::setMood)
+                }
 
-                PlainField(
-                    value = state.draft.title,
-                    onValueChange = viewModel::setTitle,
-                    placeholder = stringResource(R.string.editor_title_hint),
-                    style = MaterialTheme.typography.headlineSmall,
-                    singleLine = false,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-                )
-                PlainField(
-                    value = state.draft.body,
-                    onValueChange = viewModel::setBody,
-                    placeholder = stringResource(R.string.editor_body_hint),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.heightIn(min = 220.dp),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                )
+                Column(Modifier.wallpaperPanel(MaterialTheme.shapes.medium, padding = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    PlainField(
+                        value = state.draft.title,
+                        onValueChange = viewModel::setTitle,
+                        placeholder = stringResource(R.string.editor_title_hint),
+                        style = MaterialTheme.typography.headlineSmall,
+                        singleLine = false,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    )
+                    PlainField(
+                        value = state.draft.body,
+                        onValueChange = viewModel::setBody,
+                        placeholder = stringResource(R.string.editor_body_hint),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.heightIn(min = 220.dp),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    )
+                }
 
-                state.draft.audio.forEach { clip -> ClipRow(clip, onRemove = { viewModel.removeClip(clip) }) }
+                Column(Modifier.wallpaperPanel(MaterialTheme.shapes.medium, padding = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    state.draft.audio.forEach { clip -> ClipRow(clip, onRemove = { viewModel.removeClip(clip) }) }
 
-                TagsSection(
-                    tags = state.draft.tags,
-                    onAdd = viewModel::addTags,
-                    onRemove = viewModel::removeTag,
-                )
+                    TagsSection(
+                        tags = state.draft.tags,
+                        onAdd = viewModel::addTags,
+                        onRemove = viewModel::removeTag,
+                    )
+                }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outline)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .wallpaperPanel(RectangleShape)
                     .imePadding()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -190,6 +204,8 @@ fun EditorScreen(
                 }
             }
         }
+    }
+
     }
 
     if (datePickerOpen) {
@@ -209,6 +225,7 @@ fun EditorScreen(
             canKeepAudio = viewModel.canKeepAudio,
             keepAudioInitially = state.keepAudioDefault,
             busy = state.voiceBusy,
+            limitMs = voiceLimitMs,
             onStart = viewModel::startRecording,
             onStop = viewModel::stopRecording,
             onDismiss = viewModel::closeVoiceSheet,

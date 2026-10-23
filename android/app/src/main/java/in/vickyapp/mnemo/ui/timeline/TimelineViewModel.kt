@@ -2,6 +2,7 @@ package `in`.vickyapp.mnemo.ui.timeline
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.ads.nativead.NativeAd
 import `in`.vickyapp.mnemo.AppContainer
 import `in`.vickyapp.mnemo.data.settings.SettingKeys
 import `in`.vickyapp.mnemo.domain.DayLabel
@@ -18,6 +19,9 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 data class DayGroup(val date: LocalDate, val label: DayLabel, val entries: List<Entry>)
+
+/** The native ads the Timeline may weave in, and how often (spec M5.6). Empty whenever ads must not show. */
+data class TimelineAds(val interval: Int = 0, val ads: List<NativeAd> = emptyList())
 
 data class TimelineState(
     val loaded: Boolean = false,
@@ -41,6 +45,13 @@ class TimelineViewModel(private val container: AppContainer) : ViewModel() {
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineState())
+
+    val ads: StateFlow<TimelineAds> = combine(
+        container.ads.shouldShowAds,
+        container.ads.nativeAds,
+        container.config.map { it.adsFeedInterval }.distinctUntilChanged(),
+    ) { show, ads, interval -> if (show) TimelineAds(interval, ads) else TimelineAds() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TimelineAds())
 
     /** The one-time "Tap to speak your first memory" hint, shown once onboarding is over (spec §4.1). */
     val showSpeakCoachMark: StateFlow<Boolean> = container.settings.settings
