@@ -111,6 +111,7 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
+    val adPrivacyOptions by viewModel.adPrivacyOptionsRequired.collectAsStateWithLifecycle()
     val locales by viewModel.locales.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -322,6 +323,16 @@ fun SettingsScreen(
                         }
                     },
                 )
+            }
+            if (adPrivacyOptions && !isPro) {
+                item {
+                    ClickRow(
+                        title = stringResource(R.string.settings_ad_privacy),
+                        subtitle = stringResource(R.string.settings_ad_privacy_hint),
+                        icon = R.drawable.ic_privacy_tip,
+                        onClick = { activity?.let(container.ads::showPrivacyOptions) },
+                    )
+                }
             }
             item {
                 SwitchRow(

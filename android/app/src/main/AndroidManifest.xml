@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The whole permission list of the core build (spec §9). BILLING comes from the billing library. -->
+    <!-- Our permission list (spec §9). BILLING comes from the billing library; the Mobile Ads SDK adds AD_ID and the
+         ads-services permissions (declared in the Play Console as Ads: yes, Advertising ID: yes). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

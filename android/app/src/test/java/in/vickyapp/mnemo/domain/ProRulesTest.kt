@@ -211,6 +211,21 @@ class WallpaperPolicyTest {
     }
 
     @Test
+    fun `bundled wallpapers are named from their file ids`() {
+        assertEquals("Kraft", WallpaperPolicy.displayName("kraft"))
+        assertEquals("a hyphen becomes a space", "Dot grid", WallpaperPolicy.displayName("dot-grid"))
+    }
+
+    @Test
+    fun `every bundled wallpaper ships its picture and its thumbnail`() {
+        // The module directory is android/app when unit tests run.
+        WallpaperPolicy.bundledIds.forEach {
+            assertTrue("shared-assets/wallpapers/$it.webp", java.io.File("../../shared-assets/wallpapers/$it.webp").isFile)
+            assertTrue("shared-assets/wallpapers/$it-thumb.webp", java.io.File("../../shared-assets/wallpapers/$it-thumb.webp").isFile)
+        }
+    }
+
+    @Test
     fun `every wallpaper a theme names is one the build bundles`() {
         TestCatalog.shipped.themes.mapNotNull { it.wallpaper }.forEach {
             assertTrue("wallpaper '$it' is in WallpaperPolicy.bundledIds", it in WallpaperPolicy.bundledIds)

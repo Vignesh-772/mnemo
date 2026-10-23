@@ -13,6 +13,7 @@ import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdOptions
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import `in`.vickyapp.mnemo.data.settings.SettingsRepository
@@ -67,6 +68,14 @@ class AdsService(
     private val _rewardedReady = MutableStateFlow(false)
     val rewardedReady: StateFlow<Boolean> = _rewardedReady.asStateFlow()
 
+    private val _privacyOptionsRequired = MutableStateFlow(false)
+
+    /**
+     * Google's UMP says people here must be able to revisit their ad choice (EEA and UK). Settings shows an
+     * "Ad privacy settings" row while this is true, which is only ever so once the consent flow has run.
+     */
+    val privacyOptionsRequired: StateFlow<Boolean> = _privacyOptionsRequired.asStateFlow()
+
     /** Whether ad cards and the rewarded offer may show right now. */
     val shouldShowAds: StateFlow<Boolean>
 
@@ -88,9 +97,11 @@ class AdsService(
             AdsPolicy.shouldShow(cfg.adsEnabled, ent.isPro, first, clock.millis(), cfg.adsGraceDays, consent)
         }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false)
 
-        // The SDK and its dialogs want the main thread, so the whole policy loop lives there.
+        // The SDK and its dialogs want the main thread, so the whole policy loop lives there. Coming back to the
+        // front also re-evaluates, which retries a consent request that could not reach Google (offline at launch).
         scope.launch(Dispatchers.Main.immediate) {
-            combine(shouldShowAds, config, entitlements, firstLaunch, uiReady) { _, _, _, _, _ -> }.collect { evaluate() }
+            combine(shouldShowAds, config, entitlements, firstLaunch, uiReady, foregrounds) { }
+                .collect { evaluate() }
         }
     }
 
@@ -137,6 +148,7 @@ class AdsService(
     private suspend fun runConsent(host: Activity) {
         val info = UserMessagingPlatform.getConsentInformation(host)
         val params = ConsentRequestParameters.Builder().build()
+        var updateFailed = false
         suspendCancellableCoroutine { cont ->
             info.requestConsentInfoUpdate(
                 host,
@@ -144,13 +156,31 @@ class AdsService(
                 {
                     UserMessagingPlatform.loadAndShowConsentFormIfRequired(host) { if (cont.isActive) cont.resume(Unit) }
                 },
-                // No consent information, no ads. The flow is tried again at the next launch.
-                { if (cont.isActive) cont.resume(Unit) },
+                // No consent information, no ads, unless an earlier answer is still on record.
+                {
+                    updateFailed = true
+                    if (cont.isActive) cont.resume(Unit)
+                },
             )
         }
-        if (!info.canRequestAds()) return
+        _privacyOptionsRequired.value =
+            info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        if (!info.canRequestAds()) {
+            // Offline is not a "no": ask again the next time the app comes to the front.
+            if (updateFailed) consentRequested = false
+            return
+        }
         _consentDone.value = true
         startSdk()
+    }
+
+    /** Opens Google's privacy options form, where the person can change their ad choice. */
+    fun showPrivacyOptions(host: Activity) {
+        UserMessagingPlatform.showPrivacyOptionsForm(host) {
+            // Withdrawn consent switches ads off at once; a changed one needs nothing more.
+            val info = UserMessagingPlatform.getConsentInformation(host)
+            _consentDone.value = info.canRequestAds()
+        }
     }
 
     private suspend fun startSdk() {

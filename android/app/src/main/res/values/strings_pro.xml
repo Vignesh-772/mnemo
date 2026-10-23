@@ -92,5 +92,7 @@
     <string name="voice_limit_reached_pro">That\'s the 30-minute limit. Stopped gently.</string>
 
     <!-- Ads (spec M5.6) -->
+    <string name="settings_ad_privacy">Ad privacy settings</string>
+    <string name="settings_ad_privacy_hint">Review your choices about ads</string>
     <string name="ad_sponsored">Sponsored</string>
 </resources>

@@ -26,6 +26,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** How the app looks and sounds right now: the Appearance rows show these names rather than raw settings. */
     val appearance: StateFlow<AppearanceState?> = container.appearance
 
+    /** Google's consent rules ask for a way back into the ad choice, in the regions where a form was shown. */
+    val adPrivacyOptionsRequired: StateFlow<Boolean> = container.ads.privacyOptionsRequired
+
     val isPro: StateFlow<Boolean> = container.entitlements.entitlements.map { it.isPro }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 

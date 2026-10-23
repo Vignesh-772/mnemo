@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
 
 /**
@@ -39,8 +40,9 @@ class PlayBillingGateway(context: Context) : BillingGateway {
     override val purchaseUpdates: Flow<Unit> = updates.asSharedFlow()
 
     private val connecting = Mutex()
-    private val details = mutableMapOf<String, ProductDetails>()
-    private val offerTokens = mutableMapOf<String, String>()
+    // Written by whichever screen asks for the products, read when a purchase starts.
+    private val details = ConcurrentHashMap<String, ProductDetails>()
+    private val offerTokens = ConcurrentHashMap<String, String>()
     @Volatile private var launched: CompletableDeferred<PurchaseOutcome>? = null
 
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
