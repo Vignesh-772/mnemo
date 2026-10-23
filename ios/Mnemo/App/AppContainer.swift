@@ -56,6 +56,7 @@ final class AppContainer {
     let audioStore: AudioStore
     let repository: EntryRepository
     let reminders: ReminderService
+    let backup: BackupController
     let lock: AppLockController
     let updates: UpdateController
     let review: ReviewCoordinator
@@ -69,6 +70,7 @@ final class AppContainer {
         modelContainer: ModelContainer,
         audioDirectory: URL,
         wallpaperDirectory: URL,
+        backupDebugDirectory: URL,
         settings: SettingsStore,
         firebase: FirebaseServicing,
         scheduler: NotificationScheduling,
@@ -89,9 +91,19 @@ final class AppContainer {
         ads = AdsService(settings: settings, configStore: config, entitlements: entitlements)
         audioStore = AudioStore(directory: audioDirectory)
         repository = EntryRepository(context: modelContainer.mainContext, audio: audioStore)
-        reminders = ReminderService(
+        let reminders = ReminderService(
             scheduler: scheduler, settings: settings, configStore: config, repository: repository,
             soundID: { themes.effectiveSoundID }
+        )
+        self.reminders = reminders
+        let account = DriveAccount()
+        backup = BackupController(
+            settings: settings, context: modelContainer.mainContext, audio: audioStore, account: account,
+            keyVault: BackupVault(store: BackupVaultStores.live(fallbackFile: backupDebugDirectory.deletingLastPathComponent().appendingPathComponent("backup-vault.debug"))),
+            debugFolder: backupDebugDirectory,
+            makeDriveStorage: { wifiOnly in DriveClient(wifiOnly: wifiOnly) { try await account.accessToken() } },
+            // A restored "reminders on" is honoured only if this phone lets Mnemo notify.
+            remindersAllowed: { [.authorized, .provisional, .ephemeral].contains(await reminders.authorizationStatus()) }
         )
         lock = AppLockController(settings: settings, authenticator: authenticator)
         updates = UpdateController(configStore: config, settings: settings)
@@ -109,6 +121,7 @@ final class AppContainer {
             modelContainer: model,
             audioDirectory: storage.audioDirectory,
             wallpaperDirectory: storage.wallpaperDirectory,
+            backupDebugDirectory: storage.root.appendingPathComponent("debug-backup", isDirectory: true),
             settings: SettingsStore(),
             firebase: FirebaseServices.make(),
             scheduler: SystemNotificationScheduler(),
@@ -126,6 +139,8 @@ final class AppContainer {
         firebase.setCrashReportsEnabled(settings.crashReportsEnabled)
 
         repository.onDiaryChanged = { [weak self] in self?.reminders.replan() }
+        backup.onRestored = { [weak self] in self?.reminders.replan() }
+        backup.start()
         installPrivacyCover()
         observeLifecycle()
 
@@ -170,9 +185,13 @@ final class AppContainer {
             })
         }
         observe(UIApplication.willResignActiveNotification) { $0.lock.willResignActive() }
-        observe(UIApplication.didEnterBackgroundNotification) { $0.lock.didEnterBackground() }
+        observe(UIApplication.didEnterBackgroundNotification) { container in
+            container.lock.didEnterBackground()
+            container.backup.attemptWhenBackgrounded()
+        }
         observe(UIApplication.didBecomeActiveNotification) { container in
             container.lock.didBecomeActive()
+            if !container.backup.isConnected { Task { await container.backup.account.restore() } }
             container.themes.refreshClock()
             Task { await container.entitlements.refresh() }
             container.reminders.replan()

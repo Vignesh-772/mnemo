@@ -32,6 +32,15 @@ struct AudioStore {
         return fileName
     }
 
+    /// Keeps a clip that came back from a backup, the way a recording is kept.
+    func write(_ data: Data, fileName: String) throws {
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(
+            to: url(for: fileName),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
+    }
+
     func delete(fileName: String) {
         try? fileManager.removeItem(at: url(for: fileName))
     }

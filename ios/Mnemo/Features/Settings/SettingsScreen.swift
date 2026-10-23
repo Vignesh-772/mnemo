@@ -182,16 +182,20 @@ struct SettingsScreen: View {
 
     private var backupSection: some View {
         Section("Backup & export") {
-            HStack {
-                Label("Google Drive backup — coming soon", systemImage: "externaldrive")
-                Spacer()
+            NavigationLink {
+                BackupSettingsScreen()
+            } label: {
+                LabeledContent("Google Drive backup", value: backupSummary)
             }
-            .foregroundStyle(theme.textSecondary)
-            .accessibilityElement(children: .combine)
-
             ExportLink()
         }
         .listRowBackground(theme.surface)
+    }
+
+    /// What the row says without opening it: whether backup is set up and how often it runs.
+    private var backupSummary: String {
+        guard app.backup.isConfigured else { return "Not set up" }
+        return app.settings.backupFrequency == .off ? "Off" : app.settings.backupFrequency.label
     }
 
     private var aboutSection: some View {

@@ -21,6 +21,9 @@ struct DebugMenuScreen: View {
     @State private var pending: [PendingNotificationSummary]?
     @State private var confirmCrash = false
     @State private var seeded = false
+    @State private var showImport = false
+    @State private var backupNote: String?
+    @State private var entryTotal = 0
 
     var body: some View {
         Form {
@@ -74,6 +77,25 @@ struct DebugMenuScreen: View {
                 Text("Test purchases need the app started with MNEMO_STOREKIT_FILE, or run from Xcode with the scheme's StoreKit configuration.")
             }
 
+            Section {
+                LabeledContent("Backup secret", value: app.backup.isConfigured ? "Set" : "Not set")
+                LabeledContent("Entries on this phone", value: String(entryTotal))
+                Button("Export backup to file") { Task { await exportBackup() } }
+                Button("Import from file") { showImport = true }
+                Button("Delete all entries", role: .destructive) {
+                    app.repository.deleteAll()
+                    entryTotal = app.repository.entryCount
+                    backupNote = "Deleted every entry."
+                }
+                if let backupNote {
+                    Text(backupNote).font(theme.typography.caption).foregroundStyle(theme.textSecondary)
+                }
+            } header: {
+                Text("Backup (debug)")
+            } footer: {
+                Text("Writes the same files a Drive backup holds into a folder in this app, and reads them back through the same restore. Set a backup secret in Settings → Backup first.")
+            }
+
             Section("Actions") {
                 Button("Crash now", role: .destructive) { confirmCrash = true }
                 Button("Reset onboarding") {
@@ -86,6 +108,7 @@ struct DebugMenuScreen: View {
                 Button(seeded ? "Seeded 30 sample entries" : "Seed 30 sample entries") {
                     DebugSeeder.seed(into: app.repository)
                     seeded = true
+                    entryTotal = app.repository.entryCount
                 }
                 Button("Show pending notifications") {
                     Task { pending = await app.reminders.pendingNotifications() }
@@ -113,12 +136,31 @@ struct DebugMenuScreen: View {
         .scrollContentBackground(.hidden)
         .mnemoScreen()
         .mnemoTitle("Debug")
-        .onAppear(perform: load)
+        .onAppear {
+            load()
+            entryTotal = app.repository.entryCount
+        }
+        .sheet(isPresented: $showImport, onDismiss: { entryTotal = app.repository.entryCount }) {
+            RestoreFlowView(source: .folder(app.backup.debugFolder)) { summary in
+                showImport = false
+                backupNote = "Imported: \(summary.added) added, \(summary.updated) updated, \(summary.kept) kept."
+            }
+        }
         // The forced-update screen can clear the overrides from underneath this one.
         .onChange(of: app.settings.debugOverrides) { load() }
         .confirmationDialog("Crash the app now?", isPresented: $confirmCrash, titleVisibility: .visible) {
             Button("Crash now", role: .destructive) { app.firebase.crashNow() }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func exportBackup() async {
+        backupNote = nil
+        do {
+            try await app.backup.debugExport()
+            backupNote = "Exported \(app.repository.entryCount) entries to the debug folder."
+        } catch {
+            backupNote = (error as? BackupError)?.errorDescription ?? "The export didn't finish."
         }
     }
 

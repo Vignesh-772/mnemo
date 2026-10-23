@@ -74,6 +74,13 @@ final class SettingsStore {
         // reminder sound (nil follows the theme, then the chime).
         static let wallpaperID = "wallpaper_id"
         static let notificationSoundID = "notification_sound_id"
+        // M6 (spec-pro-backup M6): the Drive backup's choices and what happened last.
+        static let backupFrequency = "backup_frequency"
+        static let backupWifiOnly = "backup_wifi_only"
+        static let backupIncludeAudio = "backup_include_audio"
+        static let backupLastAt = "backup_last_at"
+        static let backupLastSize = "backup_last_size"
+        static let backupLastFailureAt = "backup_last_failure_at"
     }
 
     static let defaultReminderTime = TimeOfDay(hour: 21, minute: 0)
@@ -112,6 +119,27 @@ final class SettingsStore {
     /// nil follows the theme's own sound, then the chime.
     var notificationSoundID: String? {
         didSet { Self.store(notificationSoundID, forKey: Key.notificationSoundID, in: defaults) }
+    }
+
+    /// Weekly unless changed (spec-pro-backup M6).
+    var backupFrequency: BackupFrequency {
+        didSet { defaults.set(backupFrequency.rawValue, forKey: Key.backupFrequency) }
+    }
+
+    /// On by default: a backup should not spend mobile data unasked.
+    var backupWifiOnly: Bool { didSet { defaults.set(backupWifiOnly, forKey: Key.backupWifiOnly) } }
+
+    /// On by default: a backup without the voice notes would not be much of a backup.
+    var backupIncludeAudio: Bool { didSet { defaults.set(backupIncludeAudio, forKey: Key.backupIncludeAudio) } }
+
+    var backupLastAt: Date? { didSet { Self.store(backupLastAt, forKey: Key.backupLastAt, in: defaults) } }
+    var backupLastFailureAt: Date? { didSet { Self.store(backupLastFailureAt, forKey: Key.backupLastFailureAt, in: defaults) } }
+
+    /// Bytes now in Drive after the last backup.
+    var backupLastSize: Int? {
+        didSet {
+            if let backupLastSize { defaults.set(backupLastSize, forKey: Key.backupLastSize) } else { defaults.removeObject(forKey: Key.backupLastSize) }
+        }
     }
 
     var themeTrial: ThemeTrial? {
@@ -170,6 +198,12 @@ final class SettingsStore {
         themeTrialUntil = Self.load(Key.themeTrialUntil, from: defaults)
         wallpaperID = defaults.string(forKey: Key.wallpaperID)
         notificationSoundID = defaults.string(forKey: Key.notificationSoundID)
+        backupFrequency = defaults.string(forKey: Key.backupFrequency).flatMap(BackupFrequency.init(rawValue:)) ?? .weekly
+        backupWifiOnly = defaults.object(forKey: Key.backupWifiOnly) as? Bool ?? true
+        backupIncludeAudio = defaults.object(forKey: Key.backupIncludeAudio) as? Bool ?? true
+        backupLastAt = Self.load(Key.backupLastAt, from: defaults)
+        backupLastFailureAt = Self.load(Key.backupLastFailureAt, from: defaults)
+        backupLastSize = defaults.object(forKey: Key.backupLastSize) as? Int
         voiceLocale = defaults.string(forKey: Key.voiceLocale)
         reviewLastPromptAt = Self.load(Key.reviewLastPromptAt, from: defaults)
         updateSoftPromptAt = Self.load(Key.updateSoftPromptAt, from: defaults)

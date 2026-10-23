@@ -5,6 +5,8 @@ import Foundation
 enum BackupError: Error, Equatable {
     case notConfigured
     case notSignedIn
+    /// Signed in, but the Drive permission was left unticked on Google's consent screen.
+    case driveAccessNotGranted
     case passwordTooShort
     case passwordsDoNotMatch
     /// A 64-digit key that is not 64 hexadecimal digits.
@@ -31,6 +33,7 @@ extension BackupError: LocalizedError {
         switch self {
         case .notConfigured: "Set a backup password first."
         case .notSignedIn: "Connect Google Drive first."
+        case .driveAccessNotGranted: "Mnemo needs permission to keep its backup in your Google Drive. Connect again and allow it."
         case .passwordTooShort: "Use at least \(BackupCrypto.minimumPasswordLength) characters."
         case .passwordsDoNotMatch: "The two passwords don't match."
         case .invalidKey: "That isn't a 64-digit key. Check it and try again."

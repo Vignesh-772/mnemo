@@ -44,7 +44,7 @@ private struct EntryDetailContent: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(entry.clips) { clip in
-                    AudioClipPlayer(clip: clip, url: app.audioStore.url(for: clip.fileName))
+                    ClipRow(clip: clip)
                 }
                 if !entry.tags.isEmpty {
                     FlowLayout(spacing: 8, lineSpacing: 4) {
@@ -166,5 +166,65 @@ struct AudioClipPlayer: View {
             }
         }
         .onDisappear { player.stop() }
+    }
+}
+
+/// A voice note, or, when the entry came back from a backup without its file, a way to fetch
+/// it. Audio is downloaded when first wanted rather than all at once after a restore.
+private struct ClipRow: View {
+    @Environment(AppContainer.self) private var app
+    @Environment(\.mnemo) private var theme
+    let clip: AudioClip
+
+    @State private var fetching = false
+    @State private var failure: String?
+
+    var body: some View {
+        // Reading this makes the row look again once a download has finished.
+        let _ = app.backup.audioVersion
+        if app.audioStore.exists(fileName: clip.fileName) {
+            AudioClipPlayer(clip: clip, url: app.audioStore.url(for: clip.fileName))
+        } else {
+            missing
+        }
+    }
+
+    private var missing: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: Metrics.unit) {
+                Image(systemName: "icloud.and.arrow.down")
+                    .font(.title2)
+                    .foregroundStyle(theme.primary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Voice note in your backup").font(theme.typography.label)
+                    Text(Formatters.duration(milliseconds: clip.durationMs))
+                        .font(theme.typography.caption.monospacedDigit())
+                        .foregroundStyle(theme.textSecondary)
+                }
+                Spacer()
+                Button(fetching ? "Downloading…" : "Download") { Task { await fetch() } }
+                    .disabled(fetching)
+                    .minTouchTarget()
+            }
+            if let failure {
+                Text(failure).font(theme.typography.caption).foregroundStyle(.red)
+            }
+        }
+        .padding(.horizontal, Metrics.unit)
+        .padding(.vertical, 6)
+        .mnemoCard(padding: 4)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func fetch() async {
+        fetching = true
+        failure = nil
+        defer { fetching = false }
+        do {
+            try await app.backup.fetchAudio(for: clip)
+        } catch {
+            failure = (error as? BackupError)?.errorDescription ?? "Couldn't download this recording."
+        }
     }
 }

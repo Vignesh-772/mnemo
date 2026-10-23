@@ -134,6 +134,44 @@ struct KeychainBackupVaultStore: BackupVaultStore {
     }
 }
 
+/// For the simulator only (see `BackupVaultStores.live`): an unsigned simulator build has no
+/// Keychain access (error -34018), so the vault goes to a file when the Keychain refuses. It is
+/// never used on a device or in a Release build, where the Keychain is the only home of the key.
+struct FileFallbackVaultStore: BackupVaultStore {
+    let primary: BackupVaultStore
+    let file: URL
+    var fallsBackOn: OSStatus = errSecMissingEntitlement
+
+    func load() throws -> Data? {
+        do { return try primary.load() } catch BackupVaultError.keychain(let status) where status == fallsBackOn {
+            return try? Data(contentsOf: file)
+        }
+    }
+
+    func save(_ data: Data) throws {
+        do { try primary.save(data) } catch BackupVaultError.keychain(let status) where status == fallsBackOn {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        }
+    }
+
+    func delete() throws {
+        try? primary.delete()
+        try? FileManager.default.removeItem(at: file)
+    }
+}
+
+enum BackupVaultStores {
+    /// The Keychain, with the simulator-only file fallback in Debug simulator builds.
+    static func live(fallbackFile: URL) -> BackupVaultStore {
+        #if DEBUG && targetEnvironment(simulator)
+        FileFallbackVaultStore(primary: KeychainBackupVaultStore(), file: fallbackFile)
+        #else
+        KeychainBackupVaultStore()
+        #endif
+    }
+}
+
 /// Reads and writes the vault through a store. A stored blob that no longer decodes is treated
 /// as no vault at all, which is the safe reading: the person sets a password again.
 struct BackupVault {

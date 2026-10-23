@@ -10,6 +10,7 @@ struct OnboardingView: View {
     @State private var page = 0
     @State private var reminderTime = Self.defaultTime
     @State private var remindersDeniedNote = false
+    @State private var showRestore = false
 
     private static let lastPage = 3
 
@@ -37,7 +38,15 @@ struct OnboardingView: View {
                     symbol: "lock.shield",
                     title: "Your memories, only yours.",
                     message: "Everything stays on this phone, encrypted. Nothing is uploaded unless you choose."
-                ).tag(0)
+                ) {
+                    // For someone coming back to Mnemo on a new phone (spec-pro-backup M6).
+                    Button { showRestore = true } label: {
+                        Text("Restore from Google Drive")
+                            .font(theme.typography.body(.body, size: 17, weight: .medium))
+                            .foregroundStyle(theme.primary)
+                            .minTouchTarget()
+                    }
+                }.tag(0)
 
                 OnboardingPage(
                     symbol: "mic.fill",
@@ -67,7 +76,7 @@ struct OnboardingView: View {
                 OnboardingPage(
                     symbol: "icloud.and.arrow.up",
                     title: "Keep them safe.",
-                    message: "Encrypted Google Drive backup is coming in Settings → Backup."
+                    message: "Back up to your own Google Drive, encrypted so only you can open it. You'll find it in Settings → Backup."
                 ).tag(3)
             }
             .tabViewStyle(.page(indexDisplayMode: .always))
@@ -78,6 +87,13 @@ struct OnboardingView: View {
                 .padding(.bottom, Metrics.unit * 3)
         }
         .mnemoScreen()
+        .sheet(isPresented: $showRestore) {
+            RestoreFlowView(source: .drive) { _ in
+                showRestore = false
+                // A restore sets `restored`; finishing then marks onboarding as done.
+                finish()
+            }
+        }
     }
 
     @ViewBuilder

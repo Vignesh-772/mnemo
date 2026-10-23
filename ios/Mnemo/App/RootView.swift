@@ -1,3 +1,4 @@
+import GoogleSignIn
 import StoreKit
 import SwiftData
 import SwiftUI
@@ -96,6 +97,7 @@ struct RootView: View {
         .onChange(of: container.config.config) { startAdsIfAllowed() }
         .onChange(of: container.entitlements.isPro) { startAdsIfAllowed() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { startAdsIfAllowed() } }
+        .onOpenURL { _ = GIDSignIn.sharedInstance.handle($0) }
         .onChange(of: container.review.requestToken) { requestReview() }
         .onChange(of: NotificationRouter.shared.pendingAction) { _, action in handle(action) }
         .task { handle(NotificationRouter.shared.pendingAction) }
