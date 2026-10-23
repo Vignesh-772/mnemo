@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * The person's own wallpaper photo (spec M5.2). The system Photo Picker hands over only the one picture they
@@ -33,9 +34,13 @@ class WallpaperStore(private val directory: File, private val resolver: ContentR
     /** Copies [uri] in, scaled so its long side is at most [MAX_SIDE] and rotated upright. False if it could not be read. */
     suspend fun import(uri: Uri): Boolean = withContext(Dispatchers.IO) {
         runCatching {
+            // With inJustDecodeBounds the decoder reads only the size and returns null, so success is the stream opening.
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) } ?: return@runCatching false
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching false
+            val opened = resolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+                true
+            } ?: false
+            if (!opened || bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching false
 
             var sample = 1
             while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_SIDE) sample *= 2
@@ -46,7 +51,15 @@ class WallpaperStore(private val directory: File, private val resolver: ContentR
             val orientation = resolver.openInputStream(uri)?.use {
                 ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
             } ?: ExifInterface.ORIENTATION_NORMAL
-            val upright = decoded.rotated(orientation)
+            // Sub-sampling only halves, so a photo just over the limit may still be too big: fit its long side exactly.
+            val longSide = max(decoded.width, decoded.height)
+            val fitted = if (longSide > MAX_SIDE) {
+                val scale = MAX_SIDE.toFloat() / longSide
+                Bitmap.createScaledBitmap(decoded, (decoded.width * scale).roundToInt(), (decoded.height * scale).roundToInt(), true)
+            } else {
+                decoded
+            }
+            val upright = fitted.rotated(orientation)
 
             directory.mkdirs()
             val temp = File(directory, "$FILE_NAME.tmp")

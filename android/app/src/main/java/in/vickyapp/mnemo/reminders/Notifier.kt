@@ -10,10 +10,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
-import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import `in`.vickyapp.mnemo.MainActivity
 import `in`.vickyapp.mnemo.R
 import java.time.LocalDate
@@ -47,7 +47,7 @@ class Notifier(private val context: Context) {
         ).apply {
             description = context.getString(R.string.channel_reminders_description)
             SoundFiles.rawRes(soundId)?.let { res ->
-                val uri = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/$res")
+                val uri = "${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/$res".toUri()
                 val attributes = AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)

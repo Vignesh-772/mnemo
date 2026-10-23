@@ -93,6 +93,4 @@
 
     <!-- Ads (spec M5.6) -->
     <string name="ad_sponsored">Sponsored</string>
-    <string name="ad_description">Sponsored: %1$s</string>
-    <string name="ad_choices_hint">Why am I seeing this ad?</string>
 </resources>

@@ -80,7 +80,7 @@ class ProPreviewViewModel(
         viewModelScope.launch {
             val settings = container.settings
             when (kind) {
-                PreviewKind.THEME -> settings.set(SettingKeys.ThemeId, id)
+                PreviewKind.THEME -> settings.selectTheme(id)
                 PreviewKind.FONT -> settings.set(SettingKeys.FontId, id)
                 PreviewKind.WALLPAPER -> settings.set(SettingKeys.WallpaperId, id.takeIf { it in WallpaperPolicy.bundledIds || it == WallpaperPolicy.CUSTOM })
                 PreviewKind.SOUND -> settings.set(SettingKeys.NotificationSoundId, id)

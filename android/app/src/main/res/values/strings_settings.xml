@@ -13,9 +13,7 @@
     <string name="appearance_system">System</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
-    <string name="settings_theme">Theme</string>
     <string name="theme_dynamic">Dynamic</string>
-    <string name="theme_locked_description">%1$s, Pro theme, locked</string>
     <string name="settings_font">Font</string>
     <string name="font_system">System default</string>
     <string name="settings_wallpaper">Wallpaper</string>
@@ -59,7 +57,6 @@
     <string name="settings_licenses">Open-source licences</string>
 
     <string name="pro_label">Pro</string>
-    <string name="pro_locked">Locked, Pro feature</string>
     <string name="pro_coming_soon_title">Pro is coming soon</string>
     <string name="pro_coming_soon_body">Mnemo Pro will add themes, fonts and more. Everything you use today stays free.</string>
 
@@ -78,5 +75,4 @@
     <string name="paywall_extras_body">A places map, a PDF memory book and custom app icons.</string>
     <string name="paywall_free_title">Always free</string>
     <string name="paywall_free_body">Writing, voice with transcription, location and the timeline. One daily reminder, app lock, backup and restore, text export, and the accessibility font.</string>
-    <string name="paywall_cta">Start 7-day free trial · coming soon</string>
 </resources>

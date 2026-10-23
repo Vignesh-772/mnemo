@@ -62,7 +62,7 @@ import `in`.vickyapp.mnemo.domain.ThemeTier
 import `in`.vickyapp.mnemo.domain.Wallpaper
 import `in`.vickyapp.mnemo.ui.LocalAppContainer
 import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
-import `in`.vickyapp.mnemo.ui.components.rememberTimeFormatter
+import `in`.vickyapp.mnemo.ui.components.rememberWeekdayTimeFormatter
 import `in`.vickyapp.mnemo.ui.theme.isAppDark
 import `in`.vickyapp.mnemo.ui.theme.rememberWallpaperImage
 
@@ -163,7 +163,7 @@ private fun Section(
 
 @Composable
 private fun TrialBanner(name: String, untilMs: Long) {
-    val formatTime = rememberTimeFormatter()
+    val formatTime = rememberWeekdayTimeFormatter()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -194,10 +194,16 @@ private class Swatch(
 private fun swatchFor(card: ThemeCard, dark: Boolean): Swatch {
     val container = LocalAppContainer.current
     val context = LocalContext.current
+    // Dynamic colour is Android 12+; the Dynamic card is only listed there, so the app's own colours are just a safe fallback.
+    val own = MaterialTheme.colorScheme
     return remember(card.id, dark) {
         val theme = card.theme
         if (theme == null) {
-            val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            val scheme = when {
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> own
+                dark -> dynamicDarkColorScheme(context)
+                else -> dynamicLightColorScheme(context)
+            }
             Swatch(scheme.background, scheme.surface, scheme.onBackground, scheme.primary, scheme.tertiary, scheme.onSurfaceVariant, container.fonts.family(FontIds.LORA))
         } else {
             val p = theme.palette(dark)
@@ -225,7 +231,8 @@ private fun ThemeCardView(
         card.inUse -> stringResource(R.string.store_state_in_use)
         card.unlocked && card.theme?.tier == ThemeTier.Paid -> stringResource(R.string.store_badge_owned)
         card.unlocked -> ""
-        card.theme?.tier == ThemeTier.Paid -> stringResource(R.string.store_state_exclusive, card.price ?: stringResource(R.string.store_badge_exclusive))
+        card.theme?.tier == ThemeTier.Paid ->
+            card.price?.let { stringResource(R.string.store_state_exclusive, it) } ?: stringResource(R.string.store_badge_exclusive)
         else -> stringResource(R.string.store_state_pro_locked)
     }
 

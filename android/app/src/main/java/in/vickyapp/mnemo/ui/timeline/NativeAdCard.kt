@@ -4,6 +4,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.foundation.BorderStroke
@@ -42,7 +43,7 @@ fun NativeAdCard(ad: NativeAd, modifier: Modifier = Modifier) {
     ) {
         AndroidView(
             factory = { context ->
-                (LayoutInflater.from(context).inflate(R.layout.view_native_ad, null) as NativeAdView).also { view ->
+                (LayoutInflater.from(context).inflate(R.layout.view_native_ad, FrameLayout(context), false) as NativeAdView).also { view ->
                     view.headlineView = view.findViewById(R.id.ad_headline)
                     view.bodyView = view.findViewById(R.id.ad_body)
                     view.callToActionView = view.findViewById(R.id.ad_cta)

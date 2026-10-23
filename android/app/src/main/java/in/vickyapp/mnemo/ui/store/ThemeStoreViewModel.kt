@@ -7,7 +7,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.vickyapp.mnemo.AppContainer
 import `in`.vickyapp.mnemo.R
-import `in`.vickyapp.mnemo.data.settings.SettingKeys
 import `in`.vickyapp.mnemo.domain.ProGate
 import `in`.vickyapp.mnemo.domain.ProductIds
 import `in`.vickyapp.mnemo.domain.ThemeIds
@@ -105,7 +104,7 @@ class ThemeStoreViewModel(private val container: AppContainer) : ViewModel() {
     private fun dynamicAvailable() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     fun select(card: ThemeCard) {
-        viewModelScope.launch { container.settings.set(SettingKeys.ThemeId, card.id) }
+        viewModelScope.launch { container.settings.selectTheme(card.id) }
     }
 
     /** Buying goes through Play; while the paywall is off, or Play cannot sell it yet, it is the "coming soon" sheet. */

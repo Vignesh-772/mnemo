@@ -30,6 +30,18 @@ fun rememberTimeFormatter(): (Long) -> String {
     }
 }
 
+/** A moment a day or so ahead, weekday first: "Sun 3:08 am". For the end of a 24-hour trial, which a bare time would leave ambiguous. */
+@Composable
+fun rememberWeekdayTimeFormatter(): (Long) -> String {
+    val context = LocalContext.current
+    val locale = rememberLocale()
+    return remember(locale, context) {
+        val formatter = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (DateFormat.is24HourFormat(context)) "EEEHm" else "EEEhm"), locale)
+        val format: (Long) -> String = { millis -> formatter.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())) }
+        format
+    }
+}
+
 /** "Thu, 23 Oct", or with the year for other years; today and yesterday are named by the caller. */
 @Composable
 fun rememberDayFormatter(): (DayLabel.On) -> String {

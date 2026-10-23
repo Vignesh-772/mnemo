@@ -55,6 +55,7 @@ import `in`.vickyapp.mnemo.ui.theme.LocalWallpaper
 import `in`.vickyapp.mnemo.ui.theme.MnemoTheme
 import `in`.vickyapp.mnemo.ui.theme.WallpaperBackground
 import `in`.vickyapp.mnemo.ui.theme.isAppDark
+import `in`.vickyapp.mnemo.ui.theme.wallpaperPanel
 import java.time.LocalDate
 
 /**
@@ -75,8 +76,8 @@ fun ProPreviewScreen(
     val container = LocalAppContainer.current
     val activity = LocalActivity.current
     val current by container.appearance.collectAsStateWithLifecycle()
-    val appearanceSetting = container.settingsState.value?.appearance
-    val dark = isAppDark(appearanceSetting ?: `in`.vickyapp.mnemo.data.settings.Appearance.System)
+    val settings by container.settingsState.collectAsStateWithLifecycle()
+    val dark = isAppDark(settings?.appearance ?: `in`.vickyapp.mnemo.data.settings.Appearance.System)
 
     val title = when (kind) {
         PreviewKind.THEME -> container.themes.find(id)?.name ?: stringResource(R.string.theme_dynamic)
@@ -161,51 +162,42 @@ fun ProPreviewScreen(
 
 @Composable
 private fun SampleEntries() {
-    val now = System.currentTimeMillis()
-    val samples = remember {
+    val now = remember { System.currentTimeMillis() }
+    val titles = listOf(stringResource(R.string.preview_sample_title_1), stringResource(R.string.preview_sample_title_2))
+    val bodies = listOf(stringResource(R.string.preview_sample_body_1), stringResource(R.string.preview_sample_body_2))
+    val samples = remember(titles, bodies) {
         listOf(
-            sample("sample-1", now, R.string.preview_sample_title_1, R.string.preview_sample_body_1, mood = 4, place = true),
-            sample("sample-2", now - 3_600_000, R.string.preview_sample_title_2, R.string.preview_sample_body_2, mood = 5, place = false),
+            sample("sample-1", now, titles[0], bodies[0], mood = 4, place = true),
+            sample("sample-2", now - 3_600_000, titles[1], bodies[1], mood = 5, place = false),
         )
     }
-    val context = LocalContext.current
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Text that is not on a card sits on a panel over a wallpaper, as it does in the real Timeline.
         Text(
             stringResource(R.string.day_today),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier.semantics { heading() }.wallpaperPanel(MaterialTheme.shapes.small, padding = 8.dp),
         )
-        samples.forEach { (entry, title, body) ->
-            EntryCard(entry.copy(title = context.getString(title), body = context.getString(body)), onClick = {})
-        }
+        samples.forEach { EntryCard(it, onClick = {}) }
         Text(
             stringResource(R.string.preview_your_words),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 8.dp).wallpaperPanel(MaterialTheme.shapes.small, padding = 8.dp),
         )
     }
 }
 
-private data class Sample(val entry: Entry, val title: Int, val body: Int)
-
-private operator fun Sample.component1() = entry
-private operator fun Sample.component2() = title
-private operator fun Sample.component3() = body
-
 /** An entry that exists only for this screen: it is never stored. */
-private fun sample(id: String, createdAt: Long, title: Int, body: Int, mood: Int, place: Boolean) = Sample(
-    Entry(
-        id = id, createdAt = createdAt, updatedAt = createdAt, entryDate = LocalDate.now(),
-        title = null, body = "", mood = mood, tags = emptyList(),
-        location = if (place) Place(0.0, 0.0, null, "Marina Beach", "Chennai", null) else null,
-        audio = emptyList(), source = EntrySource.Typed, starred = false,
-    ),
-    title, body,
+private fun sample(id: String, createdAt: Long, title: String, body: String, mood: Int, place: Boolean) = Entry(
+    id = id, createdAt = createdAt, updatedAt = createdAt, entryDate = LocalDate.now(),
+    title = title, body = body, mood = mood, tags = emptyList(),
+    location = if (place) Place(0.0, 0.0, null, "Marina Beach", "Chennai", null) else null,
+    audio = emptyList(), source = EntrySource.Typed, starred = false,
 )
 
 @Composable

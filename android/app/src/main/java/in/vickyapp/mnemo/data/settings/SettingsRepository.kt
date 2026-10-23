@@ -93,6 +93,18 @@ class SettingsRepository(
         }
     }
 
+    /**
+     * The person chose [themeId] on purpose, so a running trial of some other theme has done its job: it ends
+     * with the same write, rather than silently outranking what they just picked.
+     */
+    suspend fun selectTheme(themeId: String) {
+        store.edit {
+            it[SettingKeys.ThemeId] = themeId
+            it.remove(SettingKeys.ThemeTrialId)
+            it.remove(SettingKeys.ThemeTrialUntil)
+        }
+    }
+
     suspend fun clearThemeTrial() {
         store.edit {
             it.remove(SettingKeys.ThemeTrialId)

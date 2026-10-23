@@ -86,7 +86,8 @@ android {
         // Versions are pinned to "latest stable" on purpose, and spec §2 fixes targetSdk at 36; these
         // checks only nag about newer ones. ObsoleteSdkInt would have the adaptive icon moved out of
         // mipmap-anydpi-v26, which aapt2 then fails to resolve from the manifest.
-        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "ObsoleteSdkInt")
+        // ChromeOsAbiSupport: the bundle ships ARM only on purpose (see ndk.abiFilters in defaultConfig).
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "ObsoleteSdkInt", "ChromeOsAbiSupport")
     }
 
     testOptions {
