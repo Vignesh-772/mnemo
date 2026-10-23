@@ -60,6 +60,26 @@
      "font": {"display": "nunito", "body": "nunito"},
      "light": {"background": "#F3FAF7", "surface": "#FFFFFF", "surfaceVariant": "#E2F3EC", "primary": "#2C8264", "onPrimary": "#FFFFFF", "text": "#172822", "textSecondary": "#4F6B61", "outline": "#D1E9DF", "accent": "#6FCF97"},
      "dark": {"background": "#0F1714", "surface": "#15211C", "surfaceVariant": "#1D2D27", "primary": "#86D9B5", "onPrimary": "#0B3527", "text": "#E0F2EA", "textSecondary": "#9CB9AE", "outline": "#263A33", "accent": "#9FE3BE"},
-     "wallpaper": null, "sound": null}
+     "wallpaper": null, "sound": null},
+    {"id": "vintage", "name": "Vintage Letter", "tier": "paid", "productId": "theme_vintage",
+     "font": {"display": "courierprime", "body": "courierprime"},
+     "light": {"background": "#EFE4D2", "surface": "#F7EFE1", "surfaceVariant": "#E6D7BF", "primary": "#6B4F2F", "onPrimary": "#FFF8EC", "text": "#2F2418", "textSecondary": "#6E5B44", "outline": "#D8C6A8", "accent": "#A8743E"},
+     "dark": {"background": "#1E1912", "surface": "#28211A", "surfaceVariant": "#342B21", "primary": "#D7B88E", "onPrimary": "#3A2A14", "text": "#EFE4D2", "textSecondary": "#BFAE94", "outline": "#43382B", "accent": "#D9A66B"},
+     "wallpaper": "kraft", "sound": "piano"},
+    {"id": "starlight", "name": "Starlight", "tier": "paid", "productId": "theme_starlight",
+     "font": {"display": "fraunces", "body": "system"},
+     "light": {"background": "#F4F3EF", "surface": "#FFFFFF", "surfaceVariant": "#E9E7E0", "primary": "#1E2A44", "onPrimary": "#F5E9C8", "text": "#1B1D24", "textSecondary": "#5B5E68", "outline": "#DAD7CE", "accent": "#B8913A"},
+     "dark": {"background": "#0C0F17", "surface": "#141927", "surfaceVariant": "#1C2233", "primary": "#E2C27A", "onPrimary": "#2A2108", "text": "#ECE7DA", "textSecondary": "#A9A699", "outline": "#262D40", "accent": "#E2C27A"},
+     "wallpaper": "starry", "sound": "wind"},
+    {"id": "watercolor", "name": "Watercolor", "tier": "paid", "productId": "theme_watercolor",
+     "font": {"display": "caveat", "body": "nunito"},
+     "light": {"background": "#FFF7F9", "surface": "#FFFFFF", "surfaceVariant": "#FCEBF0", "primary": "#BE4B6E", "onPrimary": "#FFFFFF", "text": "#2D2026", "textSecondary": "#7A5F69", "outline": "#F4DCE4", "accent": "#F3A6BE"},
+     "dark": {"background": "#1C1317", "surface": "#261B20", "surfaceVariant": "#33242B", "primary": "#F5B3C8", "onPrimary": "#4B1A2C", "text": "#F8EAF0", "textSecondary": "#C7AAB5", "outline": "#3F2D35", "accent": "#F8C6D6"},
+     "wallpaper": "watercolor", "sound": "harp"},
+    {"id": "notebook", "name": "Lined Notebook", "tier": "paid", "productId": "theme_notebook",
+     "font": {"display": "patrickhand", "body": "patrickhand"},
+     "light": {"background": "#FBF7F1", "surface": "#FFFFFF", "surfaceVariant": "#F2ECE3", "primary": "#8B5E3C", "onPrimary": "#FFFFFF", "text": "#2A241F", "textSecondary": "#6E655C", "outline": "#E3DACD", "accent": "#C9805F"},
+     "dark": {"background": "#1A1714", "surface": "#23201C", "surfaceVariant": "#2E2A25", "primary": "#D9A47E", "onPrimary": "#2A1A0F", "text": "#F1EBE3", "textSecondary": "#B5AA9D", "outline": "#3A352F", "accent": "#E0A184"},
+     "wallpaper": "lined", "sound": "chime"}
   ]
 }

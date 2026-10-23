@@ -87,8 +87,8 @@ the paywall.
 | `watercolor` | Watercolor | `watercolor` | `caveat` / `nunito` | `theme_watercolor` |
 | `notebook` | Lined Notebook | `lined` | `patrickhand` / `patrickhand` | `theme_notebook` |
 
-The Android agent adds these four entries, with token sets derived from the
-nearest existing theme. That is the only edit to `themes.json` in M5.
+These four entries are in `themes.json`, with token sets derived from the
+nearest existing theme.
 
 **Wallpapers** sit behind the Timeline and the Editor. Cards keep the `surface`
 colour at 92% opacity, so text contrast doesn't depend on the wallpaper.
