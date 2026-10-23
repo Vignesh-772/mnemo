@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Onboarding (spec §4.1) -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_start_writing">Start writing</string>
+    <string name="onboarding_1_title">Your memories, only yours.</string>
+    <string name="onboarding_1_body">Everything stays on this phone, encrypted. Nothing is uploaded unless you choose.</string>
+    <string name="onboarding_2_title">Speak or type.</string>
+    <string name="onboarding_2_body">Talk, and Mnemo writes it down. Keep the recording if you like.</string>
+    <string name="onboarding_3_title">A gentle nudge.</string>
+    <string name="onboarding_3_body">Pick a time for a daily reminder. You can change it or turn it off any time.</string>
+    <string name="onboarding_turn_on_reminders">Turn on reminders</string>
+    <string name="onboarding_not_now">Not now</string>
+    <string name="onboarding_reminders_on">Reminders on, every day at %1$s</string>
+    <string name="onboarding_reminders_denied">Notifications are off. You can turn reminders on later in Settings.</string>
+    <string name="onboarding_4_title">Keep them safe.</string>
+    <string name="onboarding_4_body">Encrypted Google Drive backup is coming in Settings → Backup.</string>
+
+    <!-- Lock (spec §4.11) -->
+    <string name="lock_title">Mnemo is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock Mnemo</string>
+    <string name="lock_prompt_subtitle">Your diary is private</string>
+    <string name="lock_enable_title">Turn on app lock</string>
+
+    <!-- Updates (spec §4.10) -->
+    <string name="update_required_title">Update required</string>
+    <string name="update_required_default_message">This version of Mnemo is no longer supported. Update to keep writing.</string>
+    <string name="update_available_title">A new version of Mnemo is available</string>
+    <string name="update_action">Update</string>
+    <string name="update_later">Later</string>
+    <string name="update_ready">Update ready</string>
+    <string name="update_restart">Restart</string>
+
+    <!-- Notifications. They never contain diary text: anyone holding the phone could read them. -->
+    <string name="channel_reminder">Daily reminder</string>
+    <string name="channel_reminder_description">A gentle nudge to write a line or two</string>
+    <string name="channel_on_this_day">On this day</string>
+    <string name="channel_on_this_day_description">A morning note when you wrote on this date in an earlier year</string>
+    <string name="notification_reminder_title">Time for a memory</string>
+    <string name="notification_on_this_day_title">On this day</string>
+    <plurals name="notification_on_this_day_text">
+        <item quantity="one">You have %d memory from this day in earlier years.</item>
+        <item quantity="other">You have %d memories from this day in earlier years.</item>
+    </plurals>
+</resources>

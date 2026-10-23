@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_title_hint">Title (optional)</string>
+    <string name="editor_body_hint">What do you want to remember?</string>
+    <string name="editor_speak">Speak</string>
+    <string name="editor_add_place">Add place</string>
+    <string name="editor_finding_place">Finding place…</string>
+    <string name="editor_place_rename">Rename place</string>
+    <string name="editor_place_remove">Remove place</string>
+    <string name="editor_place_name">Place name</string>
+    <string name="editor_add_tag">Add tag</string>
+    <string name="editor_tag_hint">family, food</string>
+    <string name="editor_tag_remove">Remove tag %1$s</string>
+    <string name="editor_clip">Voice note · %1$s</string>
+    <string name="editor_clip_remove">Remove recording</string>
+    <string name="location_permission_denied">Location permission was not granted.</string>
+    <string name="location_unavailable">Couldn\'t find your location. Try again outdoors or with location turned on.</string>
+
+    <!-- Voice sheet (spec §4.4) -->
+    <string name="voice_title">Voice note</string>
+    <string name="voice_timer">%1$s / %2$s</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_idle_hint">Tap the button and speak. Your words appear here.</string>
+    <string name="voice_record">Start recording</string>
+    <string name="voice_stop">Stop recording</string>
+    <string name="voice_keep">Keep recording</string>
+    <string name="voice_keep_needs_13">Saving recordings needs Android 13 or newer</string>
+    <string name="voice_limit_reached">That\'s the free limit of 3 minutes. Stopped gently.</string>
+    <string name="voice_transcription_unavailable">Speech recognition isn\'t available on this device. Your recording will be saved instead.</string>
+    <string name="voice_transcription_failed">Transcription stopped working. Your recording will be saved.</string>
+    <string name="voice_audio_unavailable">Couldn\'t save audio on this device.</string>
+    <string name="voice_failed">Something went wrong with the recording.</string>
+
+    <!-- Detail -->
+    <string name="audio_play">Play</string>
+    <string name="audio_pause">Pause</string>
+    <string name="audio_unavailable">This recording is no longer available.</string>
+</resources>

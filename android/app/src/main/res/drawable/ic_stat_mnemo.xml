@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar glyph: the bookmark from the app icon with the sparkle cut out (white, alpha only). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M296,168 H728 A56,56 0 0 1 784,224 V880 L512,696 L240,880 V224 A56,56 0 0 1 296,168 Z M512,330 C528,410 540,432 628,450 C540,468 528,490 512,570 C496,490 484,468 396,450 C484,432 496,410 512,330 Z" />
+</vector>

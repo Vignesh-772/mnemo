@@ -1,4 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Mnemo</string>
+    <string name="app_name" translatable="false">Mnemo</string>
+
+    <!-- Shared actions -->
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_ok">OK</string>
+    <string name="action_save">Save</string>
+    <string name="action_share">Share</string>
+    <string name="action_star">Star</string>
+    <string name="action_unstar">Remove star</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_timeline">Timeline</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Moods (spec §3): the word is what screen readers say; the emoji is decoration -->
+    <string name="mood_great">great</string>
+    <string name="mood_good">good</string>
+    <string name="mood_okay">okay</string>
+    <string name="mood_low">low</string>
+    <string name="mood_bad">bad</string>
+    <string name="mood_description">Mood: %1$s</string>
+
+    <string name="voice_note">Voice note</string>
+
+    <!-- Entry delete -->
+    <string name="delete_entry_title">Delete this memory?</string>
+    <string name="delete_entry_message">This also deletes its recordings, and it can\'t be undone.</string>
 </resources>

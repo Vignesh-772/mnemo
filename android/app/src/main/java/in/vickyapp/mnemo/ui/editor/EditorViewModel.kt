@@ -1,0 +1,207 @@
+package `in`.vickyapp.mnemo.ui.editor
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import `in`.vickyapp.mnemo.AppContainer
+import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.domain.AudioClip
+import `in`.vickyapp.mnemo.domain.Entry
+import `in`.vickyapp.mnemo.domain.EntryDraft
+import `in`.vickyapp.mnemo.domain.EntrySource
+import `in`.vickyapp.mnemo.domain.Paragraphs
+import `in`.vickyapp.mnemo.domain.Place
+import `in`.vickyapp.mnemo.domain.Tags
+import `in`.vickyapp.mnemo.domain.VoiceLimits
+import `in`.vickyapp.mnemo.ui.nav.Route
+import `in`.vickyapp.mnemo.voice.VoiceRecorder
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+data class EditorState(
+    val loaded: Boolean = false,
+    val isNew: Boolean = true,
+    val draft: EntryDraft,
+    val locating: Boolean = false,
+    val voiceSheetOpen: Boolean = false,
+    /** True from the tap on record until the result is in, including the short finishing phase. */
+    val voiceBusy: Boolean = false,
+    val keepAudioDefault: Boolean = false,
+)
+
+class EditorViewModel(private val container: AppContainer, private val route: Route.Editor) : ViewModel() {
+    private val entries = container.entries
+
+    private val _state = MutableStateFlow(
+        EditorState(
+            isNew = route.entryId == null,
+            draft = EntryDraft(entryDate = LocalDate.now(container.clock)),
+        ),
+    )
+    val state: StateFlow<EditorState> = _state.asStateFlow()
+
+    private val messageChannel = Channel<Int>(Channel.BUFFERED)
+
+    /** One-shot snackbar messages as string-resource ids. */
+    val messages = messageChannel.receiveAsFlow()
+
+    val voice get() = container.voice.state
+    val canKeepAudio get() = container.voice.canKeepAudio
+
+    /** Clips recorded in this editor session. If the entry is thrown away, their files go with it. */
+    private val sessionClips = mutableMapOf<String, AudioClip>()
+    private var voiceJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val settings = container.settings.settings.first()
+            val existing = route.entryId?.let { entries.get(it) }
+            val base = when {
+                existing != null -> EntryDraft.from(existing)
+                else -> EntryDraft(
+                    entryDate = route.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now(container.clock),
+                    source = if (route.speak) EntrySource.Voice else EntrySource.Typed,
+                )
+            }
+            _state.update {
+                it.copy(
+                    loaded = true,
+                    isNew = existing == null,
+                    draft = base,
+                    keepAudioDefault = settings.keepAudioDefault,
+                    voiceSheetOpen = existing == null && route.speak,
+                )
+            }
+            // Spec §4.3: with auto_location on, the place is filled when the editor opens.
+            if (existing == null && settings.autoLocation && container.location.hasPermission()) fetchLocation()
+        }
+    }
+
+    fun edit(change: (EntryDraft) -> EntryDraft) = _state.update { it.copy(draft = change(it.draft)) }
+
+    fun setTitle(value: String) = edit { it.copy(title = value) }
+    fun setBody(value: String) = edit { it.copy(body = value) }
+    fun setMood(value: Int?) = edit { it.copy(mood = value) }
+    fun setDate(value: LocalDate) = edit { it.copy(entryDate = value) }
+    fun addTags(raw: String) = edit { it.copy(tags = Tags.addAll(it.tags, raw)) }
+    fun removeTag(tag: String) = edit { it.copy(tags = it.tags - tag) }
+
+    // ---- location ----
+
+    fun fetchLocation() {
+        if (_state.value.locating) return
+        viewModelScope.launch {
+            _state.update { it.copy(locating = true) }
+            val place = container.location.currentPlace()
+            _state.update { s -> s.copy(locating = false, draft = if (place != null) s.draft.copy(location = place) else s.draft) }
+            if (place == null) messageChannel.send(R.string.location_unavailable)
+        }
+    }
+
+    fun renameLocation(name: String) = edit { draft ->
+        val place: Place = draft.location ?: return@edit draft
+        draft.copy(location = place.copy(placeName = name.trim().ifEmpty { null }))
+    }
+
+    fun removeLocation() = edit { it.copy(location = null) }
+
+    fun hasLocationPermission(): Boolean = container.location.hasPermission()
+
+    fun locationPermissionDenied() {
+        viewModelScope.launch { messageChannel.send(R.string.location_permission_denied) }
+    }
+
+    // ---- voice ----
+
+    fun openVoiceSheet() = _state.update { it.copy(voiceSheetOpen = true) }
+
+    /** Closing while recording stops the recording first, so the words are not lost. */
+    fun closeVoiceSheet() {
+        if (_state.value.voiceBusy) stopRecording() else _state.update { it.copy(voiceSheetOpen = false) }
+    }
+
+    fun startRecording(keepAudio: Boolean, placeholder: String) {
+        if (voiceJob?.isActive == true) return
+        _state.update { it.copy(voiceBusy = true) }
+        voiceJob = viewModelScope.launch {
+            val settings = container.settings.settings.first()
+            try {
+                val result = container.voice.record(
+                    VoiceRecorder.Config(
+                        localeTag = settings.voiceLocale,
+                        keepAudio = keepAudio && container.voice.canKeepAudio,
+                        maxDurationMs = VoiceLimits.maxDurationMs(isPro = false),
+                        placeholder = placeholder,
+                    ),
+                )
+                applyVoiceResult(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                messageChannel.send(R.string.voice_failed)
+            } finally {
+                _state.update { it.copy(voiceBusy = false, voiceSheetOpen = false) }
+            }
+        }
+    }
+
+    fun stopRecording() = container.voice.requestStop()
+
+    private suspend fun applyVoiceResult(result: VoiceRecorder.Result) {
+        _state.update { s ->
+            var draft = s.draft
+            val startedEmpty = draft.body.isBlank() && draft.title.isBlank() && draft.audio.isEmpty()
+            if (result.transcript.isNotBlank()) draft = draft.copy(body = Paragraphs.append(draft.body, result.transcript))
+            result.clip?.let {
+                sessionClips[it.id] = it
+                draft = draft.copy(audio = draft.audio + it)
+            }
+            if (s.isNew && startedEmpty && (result.clip != null || result.transcript.isNotBlank())) {
+                draft = draft.copy(source = EntrySource.Voice)
+            }
+            s.copy(draft = draft)
+        }
+        if (VoiceRecorder.Notice.LimitReached in result.notices) messageChannel.send(R.string.voice_limit_reached)
+    }
+
+    fun removeClip(clip: AudioClip) {
+        edit { it.copy(audio = it.audio.filter { c -> c.id != clip.id }) }
+        // A clip recorded in this very session was never saved, so nothing else will clean it up.
+        if (sessionClips.remove(clip.id) != null) container.audioStore.delete(clip.fileName)
+    }
+
+    // ---- leaving ----
+
+    /**
+     * Spec §4.3: saves a non-empty entry; an empty one is dropped without a word. An existing entry
+     * that was emptied out is left as it was rather than deleted by a stray back press.
+     */
+    suspend fun saveOrDiscard(): Entry? {
+        val s = _state.value
+        if (s.draft.isEmpty) {
+            discardSessionAudio()
+            return null
+        }
+        val saved = entries.save(s.draft)
+        sessionClips.clear()
+        return saved
+    }
+
+    private fun discardSessionAudio() {
+        sessionClips.values.forEach { container.audioStore.delete(it.fileName) }
+        sessionClips.clear()
+    }
+
+    override fun onCleared() {
+        // The screen was left without saving (for example the process is going away): do not orphan audio files.
+        discardSessionAudio()
+    }
+}

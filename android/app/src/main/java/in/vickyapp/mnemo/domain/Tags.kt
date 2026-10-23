@@ -26,4 +26,8 @@ object Tags {
         val tag = normalize(raw) ?: return tags
         return if (tag in tags) tags else tags + tag
     }
+
+    /** Several tags typed at once, separated by commas: "family, food" adds both. */
+    fun addAll(tags: List<String>, raw: String): List<String> =
+        raw.split(',').fold(tags) { acc, part -> add(acc, part) }
 }

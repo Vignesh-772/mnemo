@@ -85,3 +85,38 @@ class SampleDataTest {
         assertTrue("every sample has some text", entries.all { it.body.isNotBlank() })
     }
 }
+
+class SingleEntryShareTest {
+    @Test
+    fun `sharing one entry gives the same layout as the full export, without the file header`() {
+        val entry = Entry(
+            id = "1", createdAt = 0, updatedAt = 0, entryDate = LocalDate.parse("2026-10-24"), title = "Title", body = "Body",
+            mood = 5, tags = listOf("a"), location = null, audio = emptyList(), source = EntrySource.Typed, starred = false,
+        )
+        val text = TextExporter.formatEntry(entry, ZoneId.of("UTC"), Locale.ENGLISH)
+        assertTrue("title and body are present", text.contains("Title") && text.contains("Body"))
+        assertTrue("mood and tags are present", text.contains("Mood: great") && text.contains("#a"))
+        assertFalse("no export header in a single share", text.contains("Mnemo export"))
+        assertTrue("ends with exactly one newline", text.endsWith("Body\n"))
+    }
+}
+
+class ParagraphsTest {
+    @Test
+    fun `a transcript is appended as a new paragraph`() {
+        assertEquals("First.\n\nSecond.", Paragraphs.append("First.", "Second."))
+        assertEquals("trailing blank space in the body does not pile up", "First.\n\nSecond.", Paragraphs.append("First.\n\n  ", " Second. "))
+    }
+
+    @Test
+    fun `an empty body takes the transcript as is, and an empty transcript changes nothing`() {
+        assertEquals("Hello", Paragraphs.append("", "Hello"))
+        assertEquals("keeps the body untouched", "Body", Paragraphs.append("Body", "   "))
+    }
+
+    @Test
+    fun `the free recording limit is three minutes and Pro raises it to thirty`() {
+        assertEquals(180_000L, VoiceLimits.maxDurationMs(isPro = false))
+        assertEquals(1_800_000L, VoiceLimits.maxDurationMs(isPro = true))
+    }
+}

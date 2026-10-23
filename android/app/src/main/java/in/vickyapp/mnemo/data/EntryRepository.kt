@@ -22,6 +22,8 @@ class EntryRepository(
     private val dao: EntryDao,
     private val audio: AudioStore,
     private val clock: Clock,
+    /** Told after every change that can affect which days have entries, so reminders can be re-armed. */
+    private val onChanged: () -> Unit = {},
 ) {
     fun observeAll(): Flow<List<Entry>> = dao.observeAll().mapEntries()
 
@@ -81,11 +83,13 @@ class EntryRepository(
         // Clips the user dropped in the editor: the rows are gone, so the files must go too.
         val kept = entry.audio.map { it.id }.toSet()
         previous?.audio?.filter { it.id !in kept }?.forEach { audio.delete(it.fileName) }
+        onChanged()
         return entry
     }
 
     suspend fun insertAll(entries: List<Entry>) {
         dao.saveAll(entries.map { it.toEntity() to it.clipEntities() })
+        onChanged()
     }
 
     suspend fun setStarred(id: String, starred: Boolean) = dao.setStarred(id, starred, clock.millis())
@@ -95,6 +99,7 @@ class EntryRepository(
         val clips = dao.getById(id)?.clips.orEmpty()
         dao.delete(id)
         clips.forEach { audio.delete(it.fileName) }
+        onChanged()
     }
 
     private fun Flow<List<EntryWithClips>>.mapEntries(): Flow<List<Entry>> = map { rows -> rows.map { it.toDomain() } }

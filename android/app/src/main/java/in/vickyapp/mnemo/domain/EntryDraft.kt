@@ -40,3 +40,20 @@ data class EntryDraft(
         )
     }
 }
+
+object Paragraphs {
+    /** Spec §4.4: a dictated transcript is appended to the body as a new paragraph. */
+    fun append(body: String, text: String): String {
+        val addition = text.trim()
+        if (addition.isEmpty()) return body
+        return if (body.isBlank()) addition else body.trimEnd() + "\n\n" + addition
+    }
+}
+
+/** Recording length limits (spec §4.4): 3 minutes free, 30 with Pro (M5). */
+object VoiceLimits {
+    const val FREE_MS = 3L * 60 * 1000
+    const val PRO_MS = 30L * 60 * 1000
+
+    fun maxDurationMs(isPro: Boolean): Long = if (isPro) PRO_MS else FREE_MS
+}
