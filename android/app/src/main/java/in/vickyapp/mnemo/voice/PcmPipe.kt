@@ -18,6 +18,11 @@ internal class PcmPipe {
     private var sink: OutputStream? = null
     @Volatile private var closed = false
 
+    /** The most recent audio already handed to the current sink, so a replacement recognizer can be caught up. */
+    private val history = ArrayDeque<ByteArray>()
+    private var historyBytes = 0
+    private var pendingReplay: List<ByteArray>? = null
+
     private val writer = Thread(::pump, "mnemo-pcm-pipe").apply { isDaemon = true }
 
     fun start() = writer.start()
@@ -26,11 +31,18 @@ internal class PcmPipe {
         if (!closed) queue.offer(chunk)
     }
 
-    /** Points the feed at a new recognizer session; the previous pipe, if any, is closed (EOF for it). */
-    fun attach(stream: OutputStream?) {
+    /**
+     * Points the feed at a new recognizer session; the previous pipe, if any, is closed (EOF for it).
+     * With [replayRecent] the new session is first played the last few seconds that the old one was
+     * given, which is how a failed on-device recognizer is replaced without losing the opening words.
+     */
+    fun attach(stream: OutputStream?, replayRecent: Boolean = false) {
         synchronized(lock) {
             sink?.let { runCatching { it.close() } }
             sink = stream
+            pendingReplay = if (replayRecent && stream != null) history.toList() else null
+            history.clear()
+            historyBytes = 0
             lock.notifyAll()
         }
     }
@@ -45,12 +57,18 @@ internal class PcmPipe {
         while (true) {
             val chunk = queue.take()
             if (chunk === END) break
-            val out = synchronized(lock) {
+            val (out, replay) = synchronized(lock) {
                 while (sink == null && !closed) lock.wait(WAIT_MS)
-                sink
-            } ?: continue
+                val current = sink
+                val catchUp = pendingReplay
+                pendingReplay = null
+                current to catchUp
+            }
+            if (out == null) continue
             try {
+                replay?.forEach { out.write(it) }
                 out.write(chunk)
+                remember(chunk)
             } catch (_: IOException) {
                 // The recognizer closed its end. Capture goes on; this session just stops listening.
                 synchronized(lock) {
@@ -64,8 +82,19 @@ internal class PcmPipe {
         attach(null)
     }
 
+    private fun remember(chunk: ByteArray) {
+        synchronized(lock) {
+            history.addLast(chunk)
+            historyBytes += chunk.size
+            while (historyBytes > HISTORY_BYTES) historyBytes -= history.removeFirst().size
+        }
+    }
+
     private companion object {
         val END = ByteArray(0)
         const val WAIT_MS = 200L
+
+        /** 20 seconds of 16 kHz mono PCM16. */
+        const val HISTORY_BYTES = 20 * VoiceFormat.SAMPLE_RATE * VoiceFormat.BYTES_PER_SAMPLE
     }
 }

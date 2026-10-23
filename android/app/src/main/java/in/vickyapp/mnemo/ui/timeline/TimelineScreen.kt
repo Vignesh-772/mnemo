@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -88,8 +89,11 @@ fun TimelineScreen(
         floatingActionButton = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SpeakFab(onSpeak, showCoachMark, viewModel::coachMarkShown)
+                val writeLabel = stringResource(R.string.timeline_write)
                 ExtendedFloatingActionButton(
                     onClick = onWrite,
+                    // An explicit name: without it the button reaches screen readers as an unlabelled "button".
+                    modifier = Modifier.semantics { contentDescription = writeLabel },
                     icon = { Icon(painterResource(R.drawable.ic_edit_note), contentDescription = null) },
                     text = { Text(stringResource(R.string.timeline_write)) },
                     containerColor = MaterialTheme.colorScheme.primary,

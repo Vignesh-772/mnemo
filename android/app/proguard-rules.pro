@@ -22,3 +22,6 @@
 -keepclasseswithmembers class in.vickyapp.mnemo.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# Annotation that Play's review-ktx references but play-services-basement does not ship in a form R8 can see.
+-dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
