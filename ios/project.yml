@@ -1,0 +1,149 @@
+name: Mnemo
+
+# The Xcode project is generated from this file and is not committed.
+# Regenerate with `xcodegen` in this directory.
+
+options:
+  bundleIdPrefix: in.vickyapp
+  deploymentTarget:
+    iOS: "17.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+  generateEmptyDirectories: false
+
+settings:
+  base:
+    # Swift 5 language mode on purpose: it keeps the code building unchanged on
+    # Xcode 16.4 and on Xcode 26, whose Swift 6.2 compiler is stricter in mode 6.
+    SWIFT_VERSION: "5.0"
+    # Mnemo is signed with the personal team only. Never an organisation team.
+    DEVELOPMENT_TEAM: J52ZSQ2DD2
+    CODE_SIGN_STYLE: Automatic
+    # The release script overrides CURRENT_PROJECT_VERSION with a timestamp.
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Release:
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+      SWIFT_COMPILATION_MODE: wholemodule
+
+packages:
+  # Newest release that still builds on Xcode 16.4: 13.x needs Xcode 26.2+.
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    exactVersion: 12.19.3
+
+targets:
+  Mnemo:
+    type: application
+    platform: iOS
+    sources:
+      - path: Mnemo
+        excludes:
+          - Info.plist
+      # Shared with Android; one copy of the truth lives in shared-assets/.
+      - path: ../shared-assets/themes.json
+        buildPhase: resources
+      - path: ../shared-assets/licenses.md
+        buildPhase: resources
+      # Fonts are registered at runtime (CTFontManagerRegisterFontsForURL), so
+      # the folder is copied as-is rather than listed in UIAppFonts.
+      - path: ../shared-assets/fonts
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - package: Firebase
+        product: FirebaseCrashlytics
+      - package: Firebase
+        product: FirebaseRemoteConfig
+    info:
+      path: Mnemo/Info.plist
+      properties:
+        CFBundleDisplayName: Mnemo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        # Only Apple crypto (CryptoKit, CommonCrypto) is linked, which is what
+        # makes this answer true. Adding a crypto library changes it.
+        ITSAppUsesNonExemptEncryption: false
+        # Filled in once the app has an App Store id; the update screen falls
+        # back to App Store search while it is empty.
+        MnemoAppStoreID: ""
+        NSMicrophoneUsageDescription: Mnemo records your voice notes. Recordings stay on your phone.
+        NSSpeechRecognitionUsageDescription: Mnemo turns your voice notes into text, on your phone when possible.
+        NSLocationWhenInUseUsageDescription: Mnemo can tag a memory with the place you're in, so you can look back by place.
+        NSFaceIDUsageDescription: Unlock your diary with Face ID.
+        # Coarse is enough for a place name, so reduced accuracy is the default.
+        NSLocationDefaultAccuracyReduced: true
+        # Off until the user's crash_reports_enabled setting is applied at launch,
+        # so nothing is collected in the gap before that code runs.
+        FirebaseCrashlyticsCollectionEnabled: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: in.vickyapp.mnemo
+        PRODUCT_NAME: Mnemo
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    postBuildScripts:
+      - name: Upload Crashlytics symbols (Release device builds only)
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - ${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${TARGET_NAME}
+          - $(SRCROOT)/$(BUILT_PRODUCTS_DIR)/$(INFOPLIST_PATH)
+        script: |
+          # Simulator and Debug builds are never distributed, so they upload nothing.
+          if [ "${CONFIGURATION}" = "Release" ] && [ "${PLATFORM_NAME}" = "iphoneos" ]; then
+            RUN="${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run"
+            if [ -x "${RUN}" ]; then
+              "${RUN}"
+            else
+              echo "warning: Crashlytics run script not found at ${RUN}; symbols were not uploaded"
+            fi
+          fi
+
+  MnemoTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MnemoTests
+    dependencies:
+      - target: Mnemo
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: in.vickyapp.mnemo.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Mnemo:
+    build:
+      targets:
+        Mnemo: all
+        MnemoTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - MnemoTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

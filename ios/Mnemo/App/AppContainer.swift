@@ -1,0 +1,161 @@
+import Foundation
+import Observation
+import SwiftData
+import SwiftUI
+import UIKit
+
+/// What the editor was asked to do. `Identifiable` so it can drive `fullScreenCover(item:)`.
+struct EditorRequest: Identifiable, Equatable {
+    enum Kind: Equatable {
+        /// `entryDate` pre-selects the day, as when writing from the calendar.
+        case new(startWithVoice: Bool, entryDate: String?)
+        case edit(entryID: String)
+    }
+
+    let id = UUID()
+    let kind: Kind
+}
+
+/// Which Pro prompt to show. Pro-locked controls open the paywall when
+/// `paywall_enabled` is on, and a small "coming soon" sheet otherwise.
+struct ProPrompt: Identifiable, Equatable {
+    let id = UUID()
+}
+
+/// Short-lived, app-wide UI state that more than one screen drives.
+@MainActor @Observable
+final class SessionState {
+    var editorRequest: EditorRequest?
+    var proPrompt: ProPrompt?
+    /// Debug menu "Reset onboarding" shows it again at once; after a relaunch the
+    /// usual rule applies (§5: only for a diary with no entries).
+    var forceOnboarding = false
+
+    func write(startWithVoice: Bool = false, entryDate: String? = nil) {
+        editorRequest = EditorRequest(kind: .new(startWithVoice: startWithVoice, entryDate: entryDate))
+    }
+    func edit(entryID: String) { editorRequest = EditorRequest(kind: .edit(entryID: entryID)) }
+    func showProPrompt() { proPrompt = ProPrompt() }
+}
+
+/// Manual dependency injection: everything the app needs, built once. It is
+/// `@Observable` only so it can travel in the SwiftUI environment; its services
+/// are constants, and the observable ones (settings, config, lock...) are tracked
+/// on their own as views read them.
+@MainActor @Observable
+final class AppContainer {
+    let settings: SettingsStore
+    let themes: ThemeStore
+    let firebase: FirebaseServicing
+    let config: ConfigStore
+    let modelContainer: ModelContainer
+    let audioStore: AudioStore
+    let repository: EntryRepository
+    let reminders: ReminderService
+    let lock: AppLockController
+    let updates: UpdateController
+    let review: ReviewCoordinator
+    let location = LocationService()
+    let session = SessionState()
+
+    @ObservationIgnored private var cover: PrivacyCover?
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
+    init(
+        modelContainer: ModelContainer,
+        audioDirectory: URL,
+        settings: SettingsStore,
+        firebase: FirebaseServicing,
+        scheduler: NotificationScheduling,
+        authenticator: Authenticating
+    ) {
+        self.modelContainer = modelContainer
+        self.settings = settings
+        self.firebase = firebase
+        themes = ThemeStore(settings: settings)
+        config = ConfigStore(firebase: firebase, settings: settings)
+        audioStore = AudioStore(directory: audioDirectory)
+        repository = EntryRepository(context: modelContainer.mainContext, audio: audioStore)
+        reminders = ReminderService(scheduler: scheduler, settings: settings, configStore: config, repository: repository)
+        lock = AppLockController(settings: settings, authenticator: authenticator)
+        updates = UpdateController(configStore: config, settings: settings)
+        review = ReviewCoordinator(settings: settings, configStore: config, repository: repository, firebase: firebase)
+    }
+
+    /// The real app: on-disk store in Application Support, real Firebase if the
+    /// plist is bundled, real notifications and device authentication.
+    static func live() throws -> AppContainer {
+        let storage = try StorageLocations.applicationSupport()
+        try storage.prepare()
+        let model = try Persistence.makeContainer(storeURL: storage.storeURL)
+        storage.protectStoreFiles()
+        return AppContainer(
+            modelContainer: model,
+            audioDirectory: storage.audioDirectory,
+            settings: SettingsStore(),
+            firebase: FirebaseServices.make(),
+            scheduler: SystemNotificationScheduler(),
+            authenticator: DeviceAuthenticator()
+        )
+    }
+
+    /// Starts everything that runs for the life of the app.
+    func start() {
+        DiaryExport.removeStaleFiles()
+        // Crashlytics collection follows the setting from the first moment.
+        firebase.setCrashReportsEnabled(settings.crashReportsEnabled)
+
+        repository.onDiaryChanged = { [weak self] in self?.reminders.replan() }
+        installPrivacyCover()
+        observeLifecycle()
+
+        firebase.startListeningForConfigUpdates { [weak self] in
+            Task { @MainActor in self?.configChanged() }
+        }
+        refreshConfig()
+        reminders.replan()
+    }
+
+    private func configChanged() {
+        config.reload()
+        updates.evaluate()
+        reminders.replan()
+    }
+
+    private func refreshConfig() {
+        Task {
+            await firebase.fetchAndActivate()
+            configChanged()
+        }
+    }
+
+    // MARK: Cover and lifecycle
+
+    private func installPrivacyCover() {
+        let cover = PrivacyCover { [unowned self] in
+            AnyView(
+                LockCoverContent().environment(self)
+            )
+        }
+        self.cover = cover
+        lock.onCoverNeededChange = { [weak cover] needed in cover?.setVisible(needed) }
+    }
+
+    private func observeLifecycle() {
+        let center = NotificationCenter.default
+        func observe(_ name: Notification.Name, _ handler: @escaping @MainActor (AppContainer) -> Void) {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                // Delivered on the main queue, which is the main actor's executor.
+                MainActor.assumeIsolated { if let self { handler(self) } }
+            })
+        }
+        observe(UIApplication.willResignActiveNotification) { $0.lock.willResignActive() }
+        observe(UIApplication.didEnterBackgroundNotification) { $0.lock.didEnterBackground() }
+        observe(UIApplication.didBecomeActiveNotification) { container in
+            container.lock.didBecomeActive()
+            container.reminders.replan()
+            container.updates.evaluate()
+            container.refreshConfig()
+        }
+    }
+}
