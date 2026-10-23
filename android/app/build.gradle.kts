@@ -100,9 +100,9 @@ ksp {
 }
 
 /**
- * Copies only the shared assets the app uses (themes, licences, the two bundled
- * fonts) into the APK's assets, so shared-assets/ stays the single source of truth
- * without the icon sources riding along.
+ * Copies only the shared assets the app uses into the APK's assets, so shared-assets/ stays the single
+ * source of truth without the icon sources or the iOS .caf sounds riding along: the themes and licences,
+ * the free and Pro journal fonts (with their OFL texts) and the wallpapers with their thumbnails.
  */
 abstract class SyncSharedAssets : DefaultTask() {
     @get:InputDirectory
@@ -118,8 +118,39 @@ abstract class SyncSharedAssets : DefaultTask() {
     @TaskAction
     fun sync() {
         fileSystem.sync {
-            from(source) { include("themes.json", "licenses.md", "fonts/*.ttf", "fonts/*-OFL.txt") }
+            from(source) {
+                include(
+                    "themes.json", "licenses.md",
+                    "fonts/*.ttf", "fonts/*-OFL.txt",
+                    "fonts-pro/*.ttf", "fonts-pro/*-OFL.txt",
+                    "wallpapers/*.webp",
+                )
+            }
             into(output)
+        }
+    }
+}
+
+/**
+ * The notification sounds go to res/raw (spec M5.5), not assets: a notification channel plays a sound by
+ * resource URI. Only the .wav files; the .caf twins are for iOS.
+ */
+abstract class SyncSharedSounds : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @get:Inject
+    abstract val fileSystem: FileSystemOperations
+
+    @TaskAction
+    fun sync() {
+        fileSystem.sync {
+            from(source) { include("*.wav") }
+            into(output.dir("raw"))
         }
     }
 }
@@ -133,6 +164,14 @@ androidComponents {
             output.set(layout.buildDirectory.dir("generated/sharedAssets/${variant.name}"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(sync, SyncSharedAssets::output)
+
+        val sounds = tasks.register<SyncSharedSounds>(
+            "sync${variant.name.replaceFirstChar(Char::uppercase)}SharedSounds",
+        ) {
+            source.set(layout.projectDirectory.dir("../../shared-assets/sounds"))
+            output.set(layout.buildDirectory.dir("generated/sharedSounds/${variant.name}"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(sounds, SyncSharedSounds::output)
     }
 }
 
@@ -172,6 +211,8 @@ dependencies {
     implementation(libs.play.app.update.ktx)
     implementation(libs.play.review.ktx)
     implementation(libs.billing.ktx)
+    implementation(libs.play.services.ads)
+    implementation(libs.ump)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

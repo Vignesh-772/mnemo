@@ -1,10 +1,10 @@
 package `in`.vickyapp.mnemo
 
-import `in`.vickyapp.mnemo.ui.theme.ColorMath
-import `in`.vickyapp.mnemo.ui.theme.FontIds
-import `in`.vickyapp.mnemo.ui.theme.Palette
-import `in`.vickyapp.mnemo.ui.theme.ThemeCatalog
-import `in`.vickyapp.mnemo.ui.theme.ThemeTier
+import `in`.vickyapp.mnemo.domain.ColorMath
+import `in`.vickyapp.mnemo.domain.FontIds
+import `in`.vickyapp.mnemo.domain.Palette
+import `in`.vickyapp.mnemo.domain.ThemeCatalog
+import `in`.vickyapp.mnemo.domain.ThemeTier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -12,12 +12,7 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class ThemeCatalogTest {
-    /** The very file the app ships: the build puts shared-assets/ on the unit-test classpath. */
-    private val shipped: ThemeCatalog by lazy {
-        val text = checkNotNull(javaClass.classLoader?.getResourceAsStream("themes.json")) { "themes.json not on the test classpath" }
-            .bufferedReader().use { it.readText() }
-        ThemeCatalog.parse(text)
-    }
+    private val shipped: ThemeCatalog get() = TestCatalog.shipped
 
     private fun allPalettes(): List<Triple<String, String, Palette>> =
         shipped.themes.flatMap { listOf(Triple(it.id, "light", it.light), Triple(it.id, "dark", it.dark)) }
@@ -132,9 +127,10 @@ class ThemeCatalogTest {
 
     @Test
     fun `fonts the build does not bundle fall back to the system font`() {
-        assertEquals("fraunces is a Pro font that arrives in M5", FontIds.SYSTEM, FontIds.resolve("fraunces"))
+        assertEquals("an unknown font id is drawn in the system font", FontIds.SYSTEM, FontIds.resolve("comic-sans"))
         assertEquals("lora is bundled", FontIds.LORA, FontIds.resolve("lora"))
         assertEquals("atkinson is bundled", FontIds.ATKINSON, FontIds.resolve("atkinson"))
+        assertEquals("the Pro journal fonts are bundled since M5", "fraunces", FontIds.resolve("fraunces"))
     }
 
     @Test
@@ -149,6 +145,7 @@ class ThemeCatalogTest {
     fun `choosing the accessibility font replaces both theme fonts, system keeps the theme's`() {
         assertEquals("atkinson everywhere", FontIds.ATKINSON to FontIds.ATKINSON, FontIds.effective("lora", "system", "atkinson"))
         assertEquals("theme decides when the user picked system", FontIds.LORA to FontIds.SYSTEM, FontIds.effective("lora", "system", "system"))
-        assertEquals("an unbundled theme font degrades to system", FontIds.SYSTEM to FontIds.SYSTEM, FontIds.effective("fraunces", "nunito", "system"))
+        assertEquals("an unknown theme font degrades to system", FontIds.SYSTEM to FontIds.SYSTEM, FontIds.effective("comic-sans", "papyrus", "system"))
+        assertEquals("a Pro theme pairing is drawn as the theme asks", "fraunces" to "nunito", FontIds.effective("fraunces", "nunito", "system"))
     }
 }

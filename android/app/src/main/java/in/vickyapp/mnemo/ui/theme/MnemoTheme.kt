@@ -20,6 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import `in`.vickyapp.mnemo.data.settings.Appearance
+import `in`.vickyapp.mnemo.domain.FontIds
+import `in`.vickyapp.mnemo.domain.Palette
+import `in`.vickyapp.mnemo.domain.ThemeCatalog
+import `in`.vickyapp.mnemo.domain.ThemeIds
 
 /** Spec §7: card radius 16, chip radius 12, a 1 px outline border instead of shadows. */
 val MnemoShapes = Shapes(

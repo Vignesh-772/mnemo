@@ -6,46 +6,42 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import `in`.vickyapp.mnemo.domain.FontFiles
+import `in`.vickyapp.mnemo.domain.FontIds
+import `in`.vickyapp.mnemo.domain.FontSource
 
 /**
- * Builds the bundled font families from `assets/fonts` (spec §7). Families are created once
- * per process: loading a variable font is not free, and the theme is recomposed often.
+ * Builds the bundled font families from `assets/fonts` and `assets/fonts-pro` (spec §7, M5.2). Families are
+ * created once per process: loading a variable font is not free, and the theme is recomposed often.
  */
 class MnemoFonts(private val assets: AssetManager) {
     private val families = mutableMapOf<String, FontFamily>()
 
     fun family(id: String): FontFamily = synchronized(families) {
-        families.getOrPut(FontIds.resolve(id)) {
-            when (FontIds.resolve(id)) {
-                FontIds.LORA -> lora()
-                FontIds.ATKINSON -> atkinson()
-                else -> FontFamily.Default
+        val resolved = FontIds.resolve(id)
+        families.getOrPut(resolved) {
+            when (val source = FontFiles.sources[resolved]) {
+                null -> FontFamily.Default
+                is FontSource.Variable -> variable(source)
+                is FontSource.Static -> static(source)
             }
         }
     }
 
-    // Lora ships as one variable file; each weight is the same file with a different wght axis value.
-    private fun lora() = FontFamily(
-        listOf(
-            FontWeight.Normal to 400,
-            FontWeight.Medium to 500,
-            FontWeight.SemiBold to 600,
-            FontWeight.Bold to 700,
-        ).map { (weight, axis) ->
+    // A variable font is one file; each weight is the same file with a different wght axis value.
+    private fun variable(source: FontSource.Variable) = FontFamily(
+        source.weights.map { axis ->
             Font(
-                path = "fonts/Lora[wght].ttf",
+                path = source.path,
                 assetManager = assets,
-                weight = weight,
+                weight = FontWeight(axis),
                 style = FontStyle.Normal,
                 variationSettings = FontVariation.Settings(FontVariation.weight(axis)),
             )
         },
     )
 
-    private fun atkinson() = FontFamily(
-        Font("fonts/AtkinsonHyperlegible-Regular.ttf", assets, FontWeight.Normal),
-        Font("fonts/AtkinsonHyperlegible-Regular.ttf", assets, FontWeight.Medium),
-        Font("fonts/AtkinsonHyperlegible-Bold.ttf", assets, FontWeight.SemiBold),
-        Font("fonts/AtkinsonHyperlegible-Bold.ttf", assets, FontWeight.Bold),
+    private fun static(source: FontSource.Static) = FontFamily(
+        source.files.map { Font(it.path, assets, FontWeight(it.weight)) },
     )
 }

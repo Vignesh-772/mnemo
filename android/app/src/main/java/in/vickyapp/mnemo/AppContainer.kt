@@ -30,7 +30,7 @@ import `in`.vickyapp.mnemo.platform.createFirebaseServices
 import `in`.vickyapp.mnemo.reminders.Notifier
 import `in`.vickyapp.mnemo.reminders.ReminderScheduler
 import `in`.vickyapp.mnemo.ui.theme.MnemoFonts
-import `in`.vickyapp.mnemo.ui.theme.ThemeCatalog
+import `in`.vickyapp.mnemo.domain.ThemeCatalog
 import `in`.vickyapp.mnemo.voice.VoiceRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

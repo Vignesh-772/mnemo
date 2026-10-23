@@ -90,10 +90,10 @@ import `in`.vickyapp.mnemo.platform.openUrl
 import `in`.vickyapp.mnemo.ui.LocalAppContainer
 import `in`.vickyapp.mnemo.ui.components.TimePickerDialog
 import `in`.vickyapp.mnemo.ui.components.rememberClockFormatter
-import `in`.vickyapp.mnemo.ui.theme.FontIds
-import `in`.vickyapp.mnemo.ui.theme.Palette
-import `in`.vickyapp.mnemo.ui.theme.ThemeIds
-import `in`.vickyapp.mnemo.ui.theme.ThemeTier
+import `in`.vickyapp.mnemo.domain.FontIds
+import `in`.vickyapp.mnemo.domain.Palette
+import `in`.vickyapp.mnemo.domain.ThemeIds
+import `in`.vickyapp.mnemo.domain.ThemeTier
 import `in`.vickyapp.mnemo.ui.theme.isAppDark
 import `in`.vickyapp.mnemo.voice.SupportedLocales
 import kotlinx.coroutines.launch

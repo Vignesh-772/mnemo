@@ -1,4 +1,4 @@
-package `in`.vickyapp.mnemo.ui.theme
+package `in`.vickyapp.mnemo.domain
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -194,13 +194,19 @@ class ThemeCatalog(val themes: List<ThemeSpec>) {
     }
 }
 
-/** Font ids of spec §7. Only these three exist in the core build; anything else is the system font. */
+/**
+ * Font ids of spec §7 and §M5.2. `system`, `lora` and `atkinson` ship in `fonts/`; the Pro journal fonts ship
+ * in `fonts-pro/`. Anything else is drawn in the system font.
+ */
 object FontIds {
     const val SYSTEM = "system"
     const val LORA = "lora"
     const val ATKINSON = "atkinson"
 
-    val bundled: Set<String> = setOf(SYSTEM, LORA, ATKINSON)
+    /** The Pro journal fonts of `shared-assets/fonts-pro/`, in the order the picker lists them. */
+    val pro: List<String> = listOf("fraunces", "literata", "ebgaramond", "nunito", "caveat", "kalam", "patrickhand", "courierprime")
+
+    val bundled: Set<String> = setOf(SYSTEM, LORA, ATKINSON) + pro
 
     fun resolve(id: String): String = if (id in bundled) id else SYSTEM
 
