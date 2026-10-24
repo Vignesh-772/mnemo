@@ -185,7 +185,7 @@ final class SettingsStore {
         reminderEnabled = defaults.bool(forKey: Key.reminderEnabled)
         reminderTime = defaults.string(forKey: Key.reminderTime).flatMap(TimeOfDay.init(string:)) ?? Self.defaultReminderTime
         onThisDayEnabled = defaults.object(forKey: Key.onThisDayEnabled) as? Bool ?? true
-        keepAudioDefault = defaults.bool(forKey: Key.keepAudioDefault)
+        keepAudioDefault = defaults.object(forKey: Key.keepAudioDefault) as? Bool ?? true
         autoLocation = defaults.bool(forKey: Key.autoLocation)
         appLockEnabled = defaults.bool(forKey: Key.appLockEnabled)
         appLockTimeoutS = defaults.object(forKey: Key.appLockTimeoutS) as? Int ?? 60

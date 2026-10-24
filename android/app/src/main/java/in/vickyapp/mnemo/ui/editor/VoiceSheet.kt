@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -51,6 +53,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import `in`.vickyapp.mnemo.ui.components.ChoiceDialog
+import `in`.vickyapp.mnemo.voice.SupportedLocales
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -80,6 +84,10 @@ fun VoiceSheet(
     keepAudioInitially: Boolean,
     busy: Boolean,
     limitMs: Long,
+    voiceLocale: String,
+    voiceLocales: List<String>,
+    onLoadLocales: () -> Unit,
+    onLocaleChange: (String) -> Unit,
     onStart: (keepAudio: Boolean, placeholder: String) -> Unit,
     onStop: () -> Unit,
     onDismiss: () -> Unit,
@@ -126,6 +134,38 @@ fun VoiceSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.voice_title), style = MaterialTheme.typography.titleLarge)
+
+            var languageDialog by rememberSaveable { mutableStateOf(false) }
+            AssistChip(
+                onClick = {
+                    onLoadLocales()
+                    languageDialog = true
+                },
+                enabled = !recording && !finishing,
+                label = { Text(SupportedLocales.displayName(voiceLocale)) },
+                leadingIcon = {
+                    Icon(
+                        painterResource(R.drawable.ic_translate),
+                        contentDescription = stringResource(R.string.voice_language),
+                        modifier = Modifier.size(AssistChipDefaults.IconSize),
+                    )
+                },
+                trailingIcon = { Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+            )
+            if (languageDialog) {
+                // Until the recognizer answers, offer the spec's languages so the picker is never empty.
+                val options = voiceLocales.ifEmpty { (listOf(voiceLocale) + SupportedLocales.FALLBACK).distinct() }
+                ChoiceDialog(
+                    title = stringResource(R.string.voice_language),
+                    options = options.map { it to SupportedLocales.displayName(it) },
+                    selected = voiceLocale.replace('_', '-'),
+                    onSelect = {
+                        onLocaleChange(it)
+                        languageDialog = false
+                    },
+                    onDismiss = { languageDialog = false },
+                )
+            }
 
             val limit = formatDuration(limitMs)
             Text(

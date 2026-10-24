@@ -247,7 +247,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(settings.reminderEnabled, "reminder_enabled defaults to false")
         XCTAssertEqual(settings.reminderTime.string, "21:00", "reminder_time defaults to 21:00")
         XCTAssertTrue(settings.onThisDayEnabled, "on_this_day_enabled defaults to true")
-        XCTAssertFalse(settings.keepAudioDefault, "keep_audio_default defaults to false")
+        XCTAssertTrue(settings.keepAudioDefault, "keep_audio_default defaults to true: a voice note keeps its audio unless the user opts out")
         XCTAssertFalse(settings.autoLocation, "auto_location defaults to false")
         XCTAssertFalse(settings.appLockEnabled, "app_lock_enabled defaults to false")
         XCTAssertEqual(settings.appLockTimeoutS, 60, "app_lock_timeout_s defaults to 60")

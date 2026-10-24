@@ -24,7 +24,8 @@
     <string name="voice_record">Start recording</string>
     <string name="voice_stop">Stop recording</string>
     <string name="voice_keep">Keep recording</string>
-    <string name="voice_keep_needs_13">Saving recordings needs Android 13 or newer</string>
+    <string name="voice_language">Speech language</string>
+    <string name="voice_keep_needs_13">Saving the recording while transcribing needs Android 13 or newer</string>
     <string name="voice_limit_reached">That\'s the free limit of 3 minutes. Stopped gently.</string>
     <string name="voice_transcription_unavailable">Speech recognition isn\'t available on this device. Your recording will be saved instead.</string>
     <string name="voice_transcription_failed">Transcription stopped working. Your recording will be saved.</string>

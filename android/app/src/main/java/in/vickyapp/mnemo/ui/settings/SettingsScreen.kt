@@ -92,6 +92,7 @@ import `in`.vickyapp.mnemo.domain.FontFiles
 import `in`.vickyapp.mnemo.domain.FontIds
 import `in`.vickyapp.mnemo.domain.WallpaperPolicy
 import `in`.vickyapp.mnemo.reminders.SoundFiles
+import `in`.vickyapp.mnemo.ui.components.ChoiceDialog
 import `in`.vickyapp.mnemo.voice.SupportedLocales
 import kotlinx.coroutines.launch
 
@@ -542,33 +543,3 @@ private fun AppearanceRow(current: Appearance, onSelect: (Appearance) -> Unit) {
     }
 }
 
-@Composable
-private fun <T> ChoiceDialog(
-    title: String,
-    options: List<Pair<T, String>>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                options.forEach { (value, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = value == selected, role = Role.RadioButton) { onSelect(value) }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = value == selected, onClick = null)
-                        Text(label, modifier = Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}

@@ -50,7 +50,7 @@ Deleting an entry deletes its audio files.
 - `onboarding_completed` false; `first_launch_at` (ms, set on first launch); `restored` false.
 - `reminder_enabled` false (set to true if the user opts in during onboarding);
   `reminder_time` "21:00"; `on_this_day_enabled` true.
-- `keep_audio_default` false; `voice_locale` (device locale); `auto_location` false.
+- `keep_audio_default` true; `voice_locale` (device locale); `auto_location` false.
 - `app_lock_enabled` false; `app_lock_timeout_s` 60; `hide_in_recents` false (Android only).
 - `theme_id` "paper"; `appearance` "system" (or "light" / "dark"); `font_id` "system".
 - `crash_reports_enabled` true.
@@ -74,8 +74,9 @@ the buttons read Continue, and Get started on the last page.
      asks for notification permission: `POST_NOTIFICATIONS` on Android 13+, and
      `UNUserNotificationCenter` authorization on iOS.
    - "Not now" is fine.
-4. **"Keep them safe."** Encrypted Google Drive backup is coming in Settings →
-   Backup. The button reads "Start writing".
+4. **"Keep them safe."** "Back up to your own Google Drive, encrypted so only
+   you can open it. You'll find it in Settings → Backup." The button reads
+   "Start writing".
 
 When onboarding finishes or is skipped, set `onboarding_completed`. Then show a
 one-time coach mark on Speak: "Tap to speak your first memory".
@@ -109,7 +110,11 @@ empty one.
 
 **4.4 Voice sheet.** A bottom sheet on Android; a `.sheet` at medium detent on iOS.
 - **Controls:** a large record button, a live level meter, a live transcript, a
-  timer, and a "Keep recording" toggle (default `keep_audio_default`).
+  timer, a speech-language chip, and a "Keep recording" toggle (default
+  `keep_audio_default`).
+- **Language chip:** shows `voice_locale`; tapping it (not while recording) lists
+  the recognizer's languages. A pick applies to this recording and becomes the
+  new `voice_locale`.
 - **Stop** appends the transcript to the body as a new paragraph. If the toggle
   is on, it also attaches the audio clip.
 - **Free limit:** 3 minutes per recording, with a gentle stop. Pro raises this
@@ -122,8 +127,26 @@ empty one.
       `EXTRA_SEGMENTED_SESSION`.
   - Use `SpeechRecognizer.createOnDeviceSpeechRecognizer` when
     `isOnDeviceRecognitionAvailable` (API 31+).
+  - **Offline first, then online.** The default recognizer is asked for
+    `EXTRA_PREFER_OFFLINE`, which means offline *only*: without the language
+    pack Google's service fails at once with error 13 (seen on an Android 11
+    Oppo). On any error the take falls back in this order: on-device recognizer
+    → default recognizer offline → default recognizer online → give up.
+    "No match" and "speech timeout" only end a session; it restarts. A missing
+    pack (errors 12/13) sends that locale straight online for 7 days.
   - Below API 33: plain `SpeechRecognizer` dictation. The keep toggle is
-    disabled, with the caption "Saving recordings needs Android 13 or newer".
+    disabled, with the caption "Saving the recording while transcribing needs
+    Android 13 or newer". Running our own `AudioRecord` alongside does not work:
+    the phone gives the microphone to the app on screen and the speech service
+    hears silence. Google's service never calls `onBufferReceived` either.
+  - **Beeps (below API 33):** Google's service beeps whenever it starts or stops
+    listening, which in dictation is at every pause, and it ignores the
+    silence-length extras. Mnemo mutes `STREAM_NOTIFICATION` for the take, unless
+    the user had muted it. It unmutes 1 s after the take ends, as soon as the
+    activity pauses (ColorOS freezes background apps at once), and at the next
+    launch after a crash (a flag in SharedPreferences).
+  - **Dictation that gives up** hands the microphone back. The rest of the take
+    is then recorded by our own capture, so it is kept as audio.
 - **iOS:** an `AVAudioEngine` input tap feeds two consumers:
   - `SFSpeechAudioBufferRecognitionRequest`, with `shouldReportPartialResults`,
     and `requiresOnDeviceRecognition` set when the recognizer supports it;
@@ -166,7 +189,7 @@ empty one.
   - Tag location automatically.
   - Share crash reports, which toggles Crashlytics collection.
 - **Backup & export:**
-  - "Google Drive backup — coming soon" (M6).
+  - Google Drive backup (M6, `docs/spec-pro-backup.md`).
   - "Export as text": share a `.txt` of all entries. This is always free.
 - **Mnemo Pro:** opens the paywall.
 - **About:**
@@ -444,4 +467,10 @@ Take a fallback after two failed attempts, and log it in `STATUS.md`.
   encryption, and note it.
 - **The `EXTRA_AUDIO_SOURCE` tee fails:** offer dictation only on every API
   level, plus a "record only" mode that keeps the audio but has no transcript.
+- **Saved-audio transcription below API 33** (planned, after 29 Oct): the
+  platform recognizer only hears the live microphone there. Bundle an on-device
+  Whisper engine (whisper.cpp, MIT) with a one-time model download, and
+  transcribe each kept clip after Stop. That lets Android ≤ 12 keep audio and
+  text without the beeps. iOS (`SFSpeechURLRecognitionRequest`) and Android 13+
+  (`EXTRA_AUDIO_SOURCE` fed from the file) use the system recognizer.
 - **`UICalendarView` fails:** use a SwiftUI month grid.

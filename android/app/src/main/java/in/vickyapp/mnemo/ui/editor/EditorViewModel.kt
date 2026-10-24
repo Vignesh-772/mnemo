@@ -1,10 +1,12 @@
 package `in`.vickyapp.mnemo.ui.editor
 
+import android.content.Context
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.vickyapp.mnemo.AppContainer
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.data.settings.SettingKeys
 import `in`.vickyapp.mnemo.domain.AudioClip
 import `in`.vickyapp.mnemo.domain.Entry
 import `in`.vickyapp.mnemo.domain.EntryDraft
@@ -14,6 +16,7 @@ import `in`.vickyapp.mnemo.domain.Place
 import `in`.vickyapp.mnemo.domain.Tags
 import `in`.vickyapp.mnemo.domain.VoiceLimits
 import `in`.vickyapp.mnemo.ui.nav.Route
+import `in`.vickyapp.mnemo.voice.SupportedLocales
 import `in`.vickyapp.mnemo.voice.VoiceRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -37,7 +40,11 @@ data class EditorState(
     val voiceSheetOpen: Boolean = false,
     /** True from the tap on record until the result is in, including the short finishing phase. */
     val voiceBusy: Boolean = false,
-    val keepAudioDefault: Boolean = false,
+    val keepAudioDefault: Boolean = true,
+    /** The speech language for the next recording: the `voice_locale` setting, which the sheet can change. */
+    val voiceLocale: String = "",
+    /** What the recognizer offers, loaded when the sheet's language picker is first opened. */
+    val voiceLocales: List<String> = emptyList(),
 )
 
 class EditorViewModel(private val container: AppContainer, private val route: Route.Editor) : ViewModel() {
@@ -88,6 +95,7 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
                     isNew = existing == null,
                     draft = base,
                     keepAudioDefault = settings.keepAudioDefault,
+                    voiceLocale = settings.voiceLocale,
                     voiceSheetOpen = existing == null && route.speak,
                 )
             }
@@ -148,7 +156,7 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
             try {
                 val result = container.voice.record(
                     VoiceRecorder.Config(
-                        localeTag = settings.voiceLocale,
+                        localeTag = _state.value.voiceLocale.ifBlank { settings.voiceLocale },
                         keepAudio = keepAudio && container.voice.canKeepAudio,
                         maxDurationMs = recordingLimitMs,
                         placeholder = placeholder,
@@ -166,6 +174,20 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
     }
 
     fun stopRecording() = container.voice.requestStop()
+
+    fun loadVoiceLocales(context: Context) {
+        if (_state.value.voiceLocales.isNotEmpty()) return
+        viewModelScope.launch {
+            val locales = SupportedLocales.load(context, _state.value.voiceLocale)
+            _state.update { it.copy(voiceLocales = locales) }
+        }
+    }
+
+    /** Spec §4.4: the sheet shows the voice-language setting, so picking a language there changes the default too. */
+    fun setVoiceLocale(tag: String) {
+        _state.update { it.copy(voiceLocale = tag) }
+        viewModelScope.launch { container.settings.set(SettingKeys.VoiceLocale, tag) }
+    }
 
     private suspend fun applyVoiceResult(result: VoiceRecorder.Result) {
         _state.update { s ->

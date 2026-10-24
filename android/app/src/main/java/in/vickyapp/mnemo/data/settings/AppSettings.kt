@@ -24,7 +24,7 @@ data class AppSettings(
     val reminderEnabled: Boolean = false,
     val reminderTime: LocalTime = DEFAULT_REMINDER_TIME,
     val onThisDayEnabled: Boolean = true,
-    val keepAudioDefault: Boolean = false,
+    val keepAudioDefault: Boolean = true,
     /** BCP-47 tag. Defaults to the device locale, resolved when the settings are read. */
     val voiceLocale: String = "en-US",
     val autoLocation: Boolean = false,

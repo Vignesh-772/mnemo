@@ -10,9 +10,14 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// `-PsideBySide` makes a debug build with its own package, so it installs next to the Play
+// build on a real phone without replacing it or its diary. Firebase is left out because its
+// config only knows the store package.
+val sideBySide = providers.gradleProperty("sideBySide").isPresent
+
 // Firebase is optional at build time (spec §10): without google-services.json the
 // plugins are skipped and the app runs on a no-op FirebaseServices facade.
-val hasGoogleServices = file("google-services.json").exists()
+val hasGoogleServices = !sideBySide && file("google-services.json").exists()
 if (hasGoogleServices) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
     apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
@@ -58,6 +63,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (sideBySide) {
+                applicationIdSuffix = ".dev"
+                resValue("string", "app_name", "Mnemo Dev")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -74,6 +85,8 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        // Only for the side-by-side build's "Mnemo Dev" label.
+        resValues = true
     }
 
     packaging {

@@ -10,12 +10,16 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
 import android.speech.SpeechRecognizer
+import android.util.Log
+import `in`.vickyapp.mnemo.BuildConfig
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import `in`.vickyapp.mnemo.data.audio.AudioStore
 import `in`.vickyapp.mnemo.domain.AudioClip
 import `in`.vickyapp.mnemo.domain.Uuid7
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +43,7 @@ import kotlin.math.sqrt
  *  - **Tee** (API 33+ with a recognizer): `AudioRecord` PCM goes to an AAC file and, through a pipe, to
  *    the recognizer.
  *  - **Dictation** (below API 33): the recognizer opens the microphone itself; there is no audio to keep.
+ *    If the recognizer gives up, the rest of the take is recorded instead.
  *  - **Record only** (no recognizer on the device, or the tee fell over): the audio is kept, there is no transcript.
  *
  * The AAC file is always written while the capture runs, even when "Keep recording" is off. That is
@@ -84,7 +89,16 @@ class VoiceRecorder(
     private val running = AtomicBoolean(false)
     @Volatile private var stopSignal = CompletableDeferred<Unit>()
 
-    /** Below API 33 the recognizer owns the microphone, so there is nothing to save (spec §4.4). */
+    /** When each locale's offline language pack was last found missing; such a locale goes straight online for a while. */
+    private val offlineMisses = context.getSharedPreferences("voice_offline_misses", Context.MODE_PRIVATE)
+
+    private val beepMute = BeepMute(context)
+
+    /**
+     * Below API 33 the recognizer owns the microphone, so there is nothing to save (spec §4.4). Running our
+     * own capture next to it does not help: the phone gives the microphone to the app on screen and the
+     * speech service hears silence (seen on Android 11).
+     */
     val canKeepAudio: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
     fun requestStop() {
@@ -103,56 +117,87 @@ class VoiceRecorder(
         var scratch: File? = null
         var speech: SpeechSession? = null
         var pipe: PcmPipe? = null
+        var ticker: Job? = null
+        var mutedBeeps = false
         var adopted = false
+
+        // Our own capture into a scratch AAC file, also feeding the recognizer when there is a pipe.
+        // [offsetMs] is how much of the take ran before it, so the timer and the limit carry on.
+        fun newCapture(record: AudioRecord, offsetMs: Long): CaptureThread {
+            val file = File(context.cacheDir, "rec-${Uuid7.generate()}.m4a").also { scratch = it }
+            val writer = runCatching { AacFileWriter(file) }.onFailure { trace("aac writer failed: ${it.javaClass.simpleName}") }.getOrNull()
+            if (writer == null) notices += Notice.AudioUnavailable
+            return CaptureThread(
+                record, writer, pipe, offsetMs, config.maxDurationMs,
+                onProgress = { elapsed, level -> _state.update { it.copy(elapsedMs = elapsed, level = level) } },
+                onLimit = {
+                    notices += Notice.LimitReached
+                    stopSignal.complete(Unit)
+                },
+                onFailure = { stopSignal.complete(Unit) },
+            )
+        }
+
         try {
             val recognitionAvailable = SpeechRecognizer.isRecognitionAvailable(context)
             if (!recognitionAvailable) notices += Notice.TranscriptionUnavailable
+            trace("record api=${Build.VERSION.SDK_INT} recognizer=$recognitionAvailable keep=${config.keepAudio}")
 
             // Tee and record-only both need our own AudioRecord; dictation does not.
             val wantsCapture = canKeepAudio || !recognitionAvailable
             val record = if (wantsCapture) createAudioRecord() else null
             if (wantsCapture && record == null) {
+                trace("AudioRecord unavailable")
                 // Spec §12: if the tee cannot start, fall back to plain dictation on every API level.
                 notices += Notice.AudioUnavailable
                 if (!recognitionAvailable) throw IllegalStateException("No way to capture or transcribe audio")
             }
 
             if (record != null) {
-                scratch = File(context.cacheDir, "rec-${Uuid7.generate()}.m4a")
-                val writer = runCatching { AacFileWriter(scratch) }.getOrNull()
-                if (writer == null) notices += Notice.AudioUnavailable
                 if (recognitionAvailable) pipe = PcmPipe().also { it.start() }
-                capture = CaptureThread(
-                    record, writer, pipe, config.maxDurationMs,
-                    onProgress = { elapsed, level -> _state.update { it.copy(elapsedMs = elapsed, level = level) } },
-                    onLimit = {
-                        notices += Notice.LimitReached
-                        stopSignal.complete(Unit)
-                    },
-                    onFailure = { stopSignal.complete(Unit) },
-                )
+                capture = newCapture(record, offsetMs = 0)
             }
 
             if (recognitionAvailable) {
+                val locale = config.localeTag
                 speech = SpeechSession(
                     context = context,
-                    localeTag = config.localeTag,
+                    localeTag = locale,
                     pipe = pipe,
+                    preferOffline = clock.millis() - offlineMisses.getLong(locale, 0L) > OFFLINE_RETRY_MS,
                     onText = { committed, partial ->
                         _state.update { it.copy(transcript = listOf(committed, partial).filter(String::isNotBlank).joinToString(" ")) }
                     },
                     onRms = { level -> _state.update { it.copy(level = max(level, it.level * 0.8f)) } },
+                    onOfflineUnavailable = { offlineMisses.edit { putLong(locale, clock.millis()) } },
+                    onFailed = {
+                        // Dictation has no audio of its own, and its recognizer has just let go of the microphone:
+                        // record the rest of the take, so what is said next is not lost (spec §4.4).
+                        if (capture == null && !stopSignal.isCompleted) {
+                            createAudioRecord()?.let {
+                                ticker?.cancel()
+                                capture = newCapture(it, offsetMs = _state.value.elapsedMs).apply { start() }
+                            }
+                        }
+                        trace("transcription failed, recording=${capture != null}")
+                        _state.update { it.copy(notice = if (capture != null) Notice.TranscriptionFailed else Notice.AudioUnavailable) }
+                    },
                 )
             }
 
             _state.value = State(phase = Phase.Recording, notice = notices.firstOrNull())
+            // Without a pipe the speech service opens the microphone itself, and beeps at every pause.
+            if (speech != null && pipe == null) {
+                mutedBeeps = beepMute.mute()
+                trace("beeps muted=$mutedBeeps")
+            }
             capture?.start()
             speech?.start()
 
             // Dictation has no PCM to count, so time and the limit come from the clock.
             val dictationStart = SystemClock.elapsedRealtime()
-            val ticker = if (capture == null) {
-                launch {
+            if (capture == null) {
+                ticker = launch {
                     while (isActive) {
                         delay(200)
                         val elapsed = SystemClock.elapsedRealtime() - dictationStart
@@ -163,8 +208,6 @@ class VoiceRecorder(
                         }
                     }
                 }
-            } else {
-                null
             }
             try {
                 stopSignal.await()
@@ -176,22 +219,30 @@ class VoiceRecorder(
             _state.update { it.copy(phase = Phase.Finishing) }
             var durationMs = 0L
             var captureFailed = false
-            if (capture != null) {
-                capture.stopRequested = true
-                withContext(Dispatchers.IO) { capture.done.await() }
-                durationMs = capture.durationMs
-                captureFailed = capture.failure != null || capture.writerFailed
+            // Captured by the callbacks above, so read once into vals the compiler can smart-cast.
+            val finalCapture = capture
+            val session = speech
+            if (finalCapture != null) {
+                finalCapture.stopRequested = true
+                withContext(Dispatchers.IO) { finalCapture.done.await() }
+                durationMs = finalCapture.durationMs
+                captureFailed = finalCapture.failure != null || finalCapture.writerFailed
             }
-            val text = speech?.finish(if (pipe != null) 4_000 else 3_000).orEmpty()
-            val transcriptionFailed = speech == null || speech.failedWith != null
-            if (speech != null && speech.failedWith != null) notices += Notice.TranscriptionFailed
+            val text = session?.finish(if (pipe != null) 4_000 else 3_000).orEmpty()
+            trace(
+                "finished capture=${finalCapture != null} durationMs=$durationMs captureFailed=$captureFailed " +
+                    "(${finalCapture?.failure?.javaClass?.simpleName}) speechFailedWith=${session?.failedWith} textChars=${text.length}",
+            )
+            val transcriptionFailed = session == null || session.failedWith != null
+            if (session != null && session.failedWith != null) notices += Notice.TranscriptionFailed
 
-            val audioReady = capture != null && !captureFailed && durationMs >= MIN_CLIP_MS && scratch?.length().let { it != null && it > 0 }
+            val file = scratch
+            val audioReady = finalCapture != null && !captureFailed && durationMs >= MIN_CLIP_MS && file != null && file.length() > 0
             val keep = audioReady && (config.keepAudio || transcriptionFailed || text.isBlank())
             var clip: AudioClip? = null
             if (keep) {
                 val clipId = Uuid7.generate()
-                audioStore.adopt(checkNotNull(scratch), clipId)
+                audioStore.adopt(checkNotNull(file), clipId)
                 adopted = true
                 clip = AudioClip(clipId, audioStore.fileNameFor(clipId), durationMs, clock.millis())
             }
@@ -209,10 +260,16 @@ class VoiceRecorder(
                     withContext(Dispatchers.IO) { runCatching { it.done.await() } }
                 }
                 if (!adopted) scratch?.delete()
+                if (mutedBeeps) beepMute.unmuteSoon()
                 _state.value = State()
                 running.set(false)
             }
         }
+    }
+
+    /** Debug builds only, and only events and codes: what was said is diary content and is never logged (spec §9). */
+    private fun trace(event: String) {
+        if (BuildConfig.DEBUG) Log.d("MnemoSpeech", event)
     }
 
     private fun createAudioRecord(): AudioRecord? {
@@ -240,6 +297,8 @@ class VoiceRecorder(
         private val record: AudioRecord,
         private val writer: AacFileWriter?,
         private val pipe: PcmPipe?,
+        /** How much of the take ran before this capture started (dictation, until its recognizer gave up). */
+        private val offsetMs: Long,
         private val maxDurationMs: Long,
         private val onProgress: (elapsedMs: Long, level: Float) -> Unit,
         private val onLimit: () -> Unit,
@@ -287,7 +346,7 @@ class VoiceRecorder(
                     // Speech sits low on a 16-bit scale; the gain makes the meter move for normal talking.
                     level = max((rms * 6.0).toFloat().coerceIn(0f, 1f), level * 0.8f)
 
-                    val elapsed = samples * 1000 / VoiceFormat.SAMPLE_RATE
+                    val elapsed = offsetMs + samples * 1000 / VoiceFormat.SAMPLE_RATE
                     onProgress(elapsed, level)
                     if (elapsed >= maxDurationMs) {
                         onLimit()
@@ -311,5 +370,8 @@ class VoiceRecorder(
         /** 100 ms of audio per read. */
         private const val CHUNK_SAMPLES = VoiceFormat.SAMPLE_RATE / 10
         private const val MIN_CLIP_MS = 300L
+
+        /** Trying offline again costs a failed session and two beeps, so a missing pack is believed for a week. */
+        private const val OFFLINE_RETRY_MS = 7 * 24 * 60 * 60 * 1000L
     }
 }

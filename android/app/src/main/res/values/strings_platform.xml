@@ -15,7 +15,7 @@
     <string name="onboarding_reminders_on">Reminders on, every day at %1$s</string>
     <string name="onboarding_reminders_denied">Notifications are off. You can turn reminders on later in Settings.</string>
     <string name="onboarding_4_title">Keep them safe.</string>
-    <string name="onboarding_4_body">Encrypted Google Drive backup is coming in Settings → Backup.</string>
+    <string name="onboarding_4_body">Back up to your own Google Drive, encrypted so only you can open it. You\'ll find it in Settings → Backup.</string>
 
     <!-- Lock (spec §4.11) -->
     <string name="lock_title">Mnemo is locked</string>

@@ -32,8 +32,12 @@ changes.
   build doesn't bundle fall back to the system font.
 - **The app icon's sparkle is a cut-out**, so Android 13's flat themed tint keeps
   it. Don't redraw the mark with parts told apart only by colour.
-- **The Play service account has no access to Mnemo yet** (granting it is the
-  owner's step), so Play uploads go through the Console in Chrome.
+- **Play uploads go through the API:** `play-publisher@chessmate-35e7d` can
+  release to testing tracks (fastlane `upload_to_play_store`, see STATUS.md). It
+  cannot edit the store listing; that goes through the Console in Chrome.
+- **Real-device debugging never replaces the Play build.** `-PsideBySide` makes a
+  debug build `in.vickyapp.mnemo.dev` ("Mnemo Dev", no Firebase) that installs
+  next to it, with `MnemoSpeech` traces in logcat (events and codes only).
 
 ## Working here
 
@@ -49,6 +53,7 @@ changes.
 
 ```sh
 cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:bundleRelease -PversionCode=N
+cd android && ./gradlew :app:assembleDebug -PsideBySide && adb -s <phone> install -r app/build/outputs/apk/debug/app-debug.apk
 cd ios && xcodegen && xcodebuild -project Mnemo.xcodeproj -scheme Mnemo \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO test
 cd firebase && firebase deploy --only hosting,remoteconfig --project mnemo-vickyapp
