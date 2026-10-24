@@ -56,7 +56,7 @@ cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug :app:bundleRelease
 cd android && ./gradlew :app:assembleDebug -PsideBySide && adb -s <phone> install -r app/build/outputs/apk/debug/app-debug.apk
 cd ios && xcodegen && xcodebuild -project Mnemo.xcodeproj -scheme Mnemo \
   -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO test
-cd firebase && firebase deploy --only hosting,remoteconfig --project mnemo-vickyapp
+cd firebase && npx --yes firebase-tools deploy --only hosting,remoteconfig --project mnemo-vickyapp  # /usr/local/bin/firebase is x86 and fails on this Mac
 ```
 
 Secrets: `/Users/vicky/Documents/Projects/secrets/mnemo/` (upload keystore,
