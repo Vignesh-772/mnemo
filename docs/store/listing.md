@@ -122,3 +122,36 @@ Measured with Python `len()` on the blocks above; keep them current when editing
 | App name | 27 | 30 |
 | Short description | 70 | 80 |
 | Full description | 2638 | 4000 |
+
+## Graphics and screenshots
+
+| Play slot | File | Notes |
+|---|---|---|
+| App icon | `docs/store/android/icon-512.png` | 512x512, 32-bit PNG, rasterised from `shared-assets/icon/icon.svg` with headless Chrome |
+| Feature graphic | `docs/store/android/feature-graphic.png` | 1024x500, 24-bit PNG (no alpha). Source: `docs/store/feature-graphic.svg` (paper theme colours, Lora subset embedded, tagline "Speak or type. Your memories, only yours.") |
+| Phone screenshots, in this order | `docs/store/android/screenshots/01-timeline.png`, `02-editor.png`, `03-voice.png`, `04-entry.png`, `05-calendar.png`, `06-settings.png` | 1080x1920 (9:16), 24-bit PNG. Timeline with the "On this day" card; editor; voice sheet idle with the language chip; entry detail; calendar; Settings in dark appearance |
+
+How the screenshots were made: emulator `Pixel_9_Pro_XL_2` with the display set to 1080x1920 at 420 dpi
+(the AVD's own 1344x2992 is taller than Play's 2:1 limit), System UI demo mode (09:00, full battery),
+six invented entries, no voice recorded. They came from the side-by-side debug build with only its
+`app_name` string patched to "Mnemo" in a scratch copy of the APK, because the debug label "Mnemo Dev"
+shows in the Timeline top bar and in the location permission dialog. Nothing in the repo was changed.
+
+## Play Console state (24 Oct 2026)
+
+Saved in the default en-US listing, not sent for review: app name, short and full description, icon,
+feature graphic, six phone screenshots. Publishing overview lists it as "Store listings: English
+(United States): Add language. Provided app name ... and all other required information", next to the
+older pending changes (closed-test countries and testers, content rating, target audience, privacy
+policy, ads, Data safety, health apps, app category). "Send app for review" was still disabled.
+
+Left for the owner:
+- **AI asset declaration** (Review step of the listing editor) is unanswered. The feature graphic was
+  drawn as SVG code by an AI assistant (the icon source in the repo probably was too), and the sample
+  entry text in the screenshots was AI-written; the screenshots themselves are real captures. Whether
+  that needs the "created or edited using AI" label is the owner's call.
+- **App category** is already set to "Libraries & Demo" (Store settings), which is wrong for a diary.
+  Lifestyle is the suggestion above; changing it also changes which tags are offered, so set tags then.
+- Store listing contact email was already `vigneshsrinivasan772@gmail.com`; nothing changed there.
+- Testers keep seeing the temporary name "in.vickyapp.mnemo (unreviewed)" until the app has been
+  reviewed; saving the listing does not change that.
