@@ -14,7 +14,7 @@ struct FontPickerScreen: View {
     }
 
     private var choices: [Choice] {
-        (["system", "atkinson"] + FontCatalog.proFontIDs).map { Choice(id: $0) }
+        (["system", "atkinson"] + (app.showsPro ? FontCatalog.proFontIDs : [])).map { Choice(id: $0) }
     }
 
     static func name(for id: String) -> String { FontCatalog.displayName(for: id) }
@@ -43,7 +43,9 @@ struct FontPickerScreen: View {
                     .accessibilityAddTraits(app.settings.fontID == choice.id && unlocked ? .isSelected : [])
                 }
             } footer: {
-                Text("A journal font changes how your entries look. Atkinson Hyperlegible is designed for easy reading and is always free.")
+                Text(app.showsPro
+                     ? "A journal font changes how your entries look. Atkinson Hyperlegible is designed for easy reading and is always free."
+                     : "A journal font changes how your entries look. Atkinson Hyperlegible is designed for easy reading.")
             }
             .listRowBackground(theme.surface)
         }
@@ -231,8 +233,8 @@ struct SoundPickerScreen: View {
             }
             .listRowBackground(theme.surface)
             Section {
-                ForEach(ProGate.allSoundIDs, id: \.self) { id in
-                    row(title: Self.name(for: id), subtitle: id == ProGate.freeSoundID ? "Free" : nil,
+                ForEach(app.showsPro ? ProGate.allSoundIDs : [ProGate.freeSoundID], id: \.self) { id in
+                    row(title: Self.name(for: id), subtitle: id == ProGate.freeSoundID && app.showsPro ? "Free" : nil,
                         selected: app.settings.notificationSoundID == id, locked: !unlocked(id)) {
                         if unlocked(id) {
                             app.settings.notificationSoundID = id

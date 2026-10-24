@@ -54,7 +54,8 @@
    - Commit cook's server work.
    - Then Mnemo's `/mnemo/v1` app can be built on it.
    - Deploy only with your OK, because every deploy restarts carrom and cook.
-7. **Google sign-in**: the OAuth consent screen is in Testing, so only you can sign in and tokens expire after 7 days. Switch it to In production before a public release; `drive.appdata` is non-sensitive.
+7. **Google sign-in**: the OAuth consent screen is In production since 24 Oct (no verification needed: `drive.appdata` is non-sensitive), so any Google account can use Drive backup. Branding (logo) is not verified, so Google's sign-in sheet shows no logo.
+10. **App Store review, 1.0**: rejected 24 Oct under 2.1 "Information Needed" (a new account's routine request, not a bug). Build 202610242131 hides every Pro "coming soon" surface while the paywall is off (spec §4.9). Upload it from Organizer, record the screen on the iPhone and reply as in `docs/store/ios/app-review-reply.md`; select the new build on the 1.0 page before resubmitting.
 8. **Confirm** `ITSAppUsesNonExemptEncryption = NO`, the privacy policy at https://mnemo-vickyapp.web.app/privacy, and `docs/store/declarations.md`.
 9. **Emulator `Pixel_9`**:
    - Its emulator process is stuck; restart the Mac or kill it.

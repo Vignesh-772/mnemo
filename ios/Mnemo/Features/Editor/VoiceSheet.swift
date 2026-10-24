@@ -139,7 +139,7 @@ struct VoiceSheet: View {
         } else if recorder.problem == .failedToStart {
             problemText("Recording couldn't start. Please try again.")
         } else if recorder.reachedLimit {
-            problemText("That's the \(Int(recorder.maxDuration / 60))-minute limit for free recordings. Your memory is safe.")
+            problemText("That's the \(Int(recorder.maxDuration / 60))-minute limit for \(app.showsPro && !app.entitlements.isPro ? "free recordings" : "one recording"). Your memory is safe.")
         } else if let note = recorder.transcriptionNote {
             problemText(note)
         } else if !recorder.keepAudio && !recorder.isBusy {

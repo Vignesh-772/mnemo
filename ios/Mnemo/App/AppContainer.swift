@@ -63,6 +63,11 @@ final class AppContainer {
     let location = LocationService()
     let session = SessionState()
 
+    /// Whether any Pro surface shows at all (`ProGate.showsPro`).
+    var showsPro: Bool {
+        ProGate.showsPro(paywallEnabled: config.config.paywallEnabled, entitlements: entitlements.entitlements)
+    }
+
     @ObservationIgnored private var cover: PrivacyCover?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 

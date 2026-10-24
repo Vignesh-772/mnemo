@@ -19,7 +19,7 @@ struct SettingsScreen: View {
         @Bindable var settings = app.settings
         NavigationStack {
             Form {
-                proSection
+                if app.showsPro { proSection }
                 remindersSection(settings: settings)
                 appearanceSection(settings: settings)
                 voiceSection(settings: settings)
@@ -118,17 +118,20 @@ struct SettingsScreen: View {
             NavigationLink {
                 ThemeStoreScreen()
             } label: {
-                LabeledContent("Theme Store", value: app.themes.current.name)
+                LabeledContent(app.showsPro ? "Theme Store" : "Theme", value: app.themes.current.name)
             }
             NavigationLink {
                 FontPickerScreen()
             } label: {
                 LabeledContent("Font", value: FontPickerScreen.name(for: app.themes.effectiveFontID))
             }
-            NavigationLink {
-                WallpaperPickerScreen()
-            } label: {
-                LabeledContent("Wallpaper", value: wallpaperName)
+            // Every wallpaper is Pro, so without Pro on offer the row would only lead to locks.
+            if app.showsPro {
+                NavigationLink {
+                    WallpaperPickerScreen()
+                } label: {
+                    LabeledContent("Wallpaper", value: wallpaperName)
+                }
             }
         }
         .listRowBackground(theme.surface)

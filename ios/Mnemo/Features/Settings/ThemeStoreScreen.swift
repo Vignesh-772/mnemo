@@ -25,14 +25,16 @@ struct ThemeStoreScreen: View {
                     Text(note).font(theme.typography.caption).foregroundStyle(theme.textSecondary)
                 }
                 section("Free", tier: .free)
-                section("Pro", tier: .pro, footer: app.entitlements.isPro ? nil : "Included with Mnemo Pro.")
-                section("Exclusive", tier: .paid, footer: "Each one is a one-time purchase and includes its own wallpaper and reminder sound.")
+                if app.showsPro {
+                    section("Pro", tier: .pro, footer: app.entitlements.isPro ? nil : "Included with Mnemo Pro.")
+                    section("Exclusive", tier: .paid, footer: "Each one is a one-time purchase and includes its own wallpaper and reminder sound.")
+                }
             }
             .padding(.horizontal, Metrics.screenPadding)
             .padding(.vertical, Metrics.unit * 2)
         }
         .mnemoScreen()
-        .mnemoTitle("Theme Store")
+        .mnemoTitle(app.showsPro ? "Theme Store" : "Themes")
         .sheet(item: $preview) { subject in
             ProPreviewSheet(subject: subject)
         }

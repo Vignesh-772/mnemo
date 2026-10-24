@@ -147,6 +147,15 @@ final class ProGateTests: XCTestCase {
         XCTAssertEqual(ProGate.recordingLimit(isPro: true), 1_800)
     }
 
+    func testProIsHiddenWhileThePaywallIsOffAndNothingIsOwned() {
+        XCTAssertFalse(ProGate.showsPro(paywallEnabled: false, entitlements: .free),
+                       "App Review rejects 'coming soon' placeholders, so a free user sees no Pro surface")
+        XCTAssertTrue(ProGate.showsPro(paywallEnabled: true, entitlements: .free))
+        XCTAssertTrue(ProGate.showsPro(paywallEnabled: false, entitlements: pro), "A subscriber keeps seeing what they pay for")
+        XCTAssertTrue(ProGate.showsPro(paywallEnabled: false, entitlements: owning("theme_vintage")),
+                      "Someone who bought a theme can still find it")
+    }
+
     func testEveryBundledSoundFileExistsAsACaf() {
         for id in ProGate.allSoundIDs {
             XCTAssertNotNil(Bundle(for: ThemeStore.self).url(forResource: id, withExtension: "caf"),

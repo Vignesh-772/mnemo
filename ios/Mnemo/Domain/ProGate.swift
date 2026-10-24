@@ -49,6 +49,14 @@ enum ProGate {
     static func recordingLimit(isPro: Bool) -> TimeInterval {
         isPro ? RecordingLimit.pro : RecordingLimit.free
     }
+
+    // MARK: Showing Pro at all
+
+    /// With the paywall off and nothing bought, no Pro surface is shown: no Pro row, no
+    /// locks, no "coming soon". App Review rejects placeholder content (guideline 2.1).
+    static func showsPro(paywallEnabled: Bool, entitlements: Entitlements) -> Bool {
+        paywallEnabled || entitlements.isPro || !entitlements.ownedProducts.isEmpty
+    }
 }
 
 /// The wallpaper behind the Timeline and the Editor.

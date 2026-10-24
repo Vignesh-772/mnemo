@@ -208,6 +208,12 @@ empty one.
 - The CTA is disabled and reads "Start 7-day free trial · coming soon".
 - Pro-locked controls open this paywall when `paywall_enabled` is true.
   Otherwise they show a small "Pro is coming soon" sheet.
+- **No Pro surface while Pro isn't on sale.** With `paywall_enabled` off and
+  nothing bought, the app hides every Pro surface: the Mnemo Pro row, the Pro and
+  Exclusive theme sections (the Theme Store is then titled "Themes"), Pro fonts
+  and sounds, and the Wallpaper row. App Review rejects "coming soon"
+  placeholders (guideline 2.1). Done on iOS; Android still shows the
+  "coming soon" sheet.
 
 **4.10 Updates.**
 - **Forced update:** a full-screen, non-dismissible screen.
