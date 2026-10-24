@@ -11,6 +11,8 @@
 #   ASC_KEY_ID      App Store Connect API key id
 #   ASC_ISSUER_ID   App Store Connect issuer id
 #   ASC_KEY_PATH    path to the AuthKey_<id>.p8 file (kept in the secrets repo, never here)
+#                   Without all three, Xcode's signed-in account is used instead; it must
+#                   list team J52ZSQ2DD2 (Xcode → Settings → Accounts).
 #   BUILD_NUMBER    optional; defaults to the current time as yyyyMMddHHmm, which is what
 #                   makes every upload newer than the last one
 #
@@ -88,14 +90,21 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
 fi
 
 # 5. Credentials.
-: "${ASC_KEY_ID:?set ASC_KEY_ID to the App Store Connect API key id}"
-: "${ASC_ISSUER_ID:?set ASC_ISSUER_ID to the App Store Connect issuer id}"
-: "${ASC_KEY_PATH:?set ASC_KEY_PATH to the AuthKey .p8 file}"
-[ -r "$ASC_KEY_PATH" ] || die "ASC_KEY_PATH '$ASC_KEY_PATH' is not a readable file"
-auth=(-allowProvisioningUpdates
-      -authenticationKeyPath "$ASC_KEY_PATH"
-      -authenticationKeyID "$ASC_KEY_ID"
-      -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+if [ -n "${ASC_KEY_ID:-}" ] || [ -n "${ASC_ISSUER_ID:-}" ] || [ -n "${ASC_KEY_PATH:-}" ]; then
+  : "${ASC_KEY_ID:?set ASC_KEY_ID to the App Store Connect API key id}"
+  : "${ASC_ISSUER_ID:?set ASC_ISSUER_ID to the App Store Connect issuer id}"
+  : "${ASC_KEY_PATH:?set ASC_KEY_PATH to the AuthKey .p8 file}"
+  [ -r "$ASC_KEY_PATH" ] || die "ASC_KEY_PATH '$ASC_KEY_PATH' is not a readable file"
+  auth=(-allowProvisioningUpdates
+        -authenticationKeyPath "$ASC_KEY_PATH"
+        -authenticationKeyID "$ASC_KEY_ID"
+        -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+else
+  defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null | grep -q "teamID = $TEAM_ID;" \
+    || die "no App Store Connect key and Xcode has no account for team $TEAM_ID"
+  say "no App Store Connect key; using Xcode's signed-in account"
+  auth=(-allowProvisioningUpdates)
+fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
