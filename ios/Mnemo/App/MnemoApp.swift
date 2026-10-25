@@ -20,6 +20,10 @@ struct MnemoApp: App {
     init() {
         // Fonts first, so the very first frame already has them.
         FontCatalog.registerBundledFonts()
+        // Before the container starts: starting it can submit a backup request, and iOS kills
+        // the app when a request comes before its task is registered. This init runs before the
+        // app delegate's didFinishLaunching, which was too late.
+        BackupScheduler.register()
         _launch = State(initialValue: Self.makeLaunch())
     }
 

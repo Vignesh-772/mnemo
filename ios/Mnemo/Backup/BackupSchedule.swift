@@ -50,8 +50,16 @@ enum BackupScheduler {
     /// Set once the container exists; the task can only run after that.
     @MainActor static weak var controller: BackupController?
 
-    /// Must run before the app finishes launching, so it is called from the app delegate.
+    /// Submitting before registering, or registering twice, raises an Objective-C exception
+    /// that `try?` cannot catch and that ends the app, so both are guarded. Only touched on
+    /// the main thread, during launch and from the backup controller.
+    nonisolated(unsafe) private static var isRegistered = false
+
+    /// Must run before the app finishes launching and before anything schedules a backup, so
+    /// it is the first thing `MnemoApp.init` does.
     static func register() {
+        guard !isRegistered else { return }
+        isRegistered = true
         BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
             guard let task = task as? BGProcessingTask else {
                 task.setTaskCompleted(success: false)
@@ -73,6 +81,7 @@ enum BackupScheduler {
     /// Asks for the next run, or cancels the request when backups are off. The simulator and a
     /// device with background refresh off refuse requests; that is fine, so errors are ignored.
     static func schedule(at date: Date?) {
+        guard isRegistered else { return }
         guard let date else {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
             return
