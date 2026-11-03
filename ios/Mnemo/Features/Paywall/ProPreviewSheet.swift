@@ -21,7 +21,8 @@ enum ProSubject: Identifiable, Equatable {
 
 /// Tapping a locked item opens this: the item applied to a sample entry, live, then
 /// "Unlock with Pro" (spec-pro-backup M5.2). An exclusive theme offers its own price
-/// instead, and with ads on a 24-hour try-out too.
+/// instead. While a Pro day can be earned, "Try for 24 h" unlocks it with all of Pro for
+/// a day; with the paywall off that is the only button, since nothing is on sale.
 struct ProPreviewSheet: View {
     let subject: ProSubject
 
@@ -141,12 +142,18 @@ struct ProPreviewSheet: View {
             }
             if isUnlocked {
                 Button("Apply") { apply(); dismiss() }.buttonStyle(.mnemoPrimary)
+            } else if !app.config.config.paywallEnabled, canTry {
+                Button { Task { await tryForADay() } } label: {
+                    Text(working ? "Loading the ad…" : "Watch an ad · Try for 24 h")
+                }
+                .buttonStyle(.mnemoPrimary)
+                .disabled(working)
             } else {
                 Button(unlockTitle) { unlock() }
                     .buttonStyle(.mnemoPrimary)
                     .disabled(working)
-                if canTry, case .theme(let theme) = subject {
-                    Button { Task { await tryForADay(theme) } } label: {
+                if canTry {
+                    Button { Task { await tryForADay() } } label: {
                         Text("Try for 24 h").font(current.typography.body(.body, size: 17, weight: .semibold)).minTouchTarget()
                     }
                     .disabled(working)
@@ -191,15 +198,21 @@ struct ProPreviewSheet: View {
         }
     }
 
-    private var canTry: Bool { app.ads.shouldShowAds && !app.entitlements.isPro }
+    private var canTry: Bool { app.ads.isProDayOffered }
 
-    private func tryForADay(_ theme: Theme) async {
+    /// A Pro day, with the previewed item put to use: a theme is tried (an exclusive one
+    /// too), anything else is applied, since Pro now unlocks it.
+    private func tryForADay() async {
         working = true
         defer { working = false }
-        if await app.ads.showRewarded() {
-            app.themes.startTrial(for: theme)
+        let tried: Theme? = if case .theme(let theme) = subject { theme } else { nil }
+        switch await app.earnProDay(trying: tried) {
+        case .earned:
+            if tried == nil { apply() }
             dismiss()
-        } else {
+        case .notEarned:
+            break
+        case .unavailable:
             note = "No ad is available right now. Try again in a moment."
         }
     }

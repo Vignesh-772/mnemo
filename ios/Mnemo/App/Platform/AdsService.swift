@@ -17,6 +17,14 @@ enum AdsConfig {
     static let nativeAdLifetime: TimeInterval = 50 * 60
 }
 
+enum RewardOutcome: Equatable {
+    case earned
+    /// The ad was closed before the reward.
+    case notEarned
+    /// No ad could be loaded or shown.
+    case unavailable
+}
+
 /// Consent, native ads and the rewarded ad. Nothing here runs unless `AdsPolicy` allows
 /// it: ads are on in Remote Config, the person is not Pro and the grace period is over.
 /// There is no App Tracking Transparency prompt.
@@ -59,6 +67,17 @@ final class AdsService {
         let p = policyInputs
         return AdsPolicy.shouldShow(
             adsEnabled: p.adsEnabled, isPro: p.isPro, firstLaunchAt: p.firstLaunchAt,
+            now: p.now, graceDays: p.graceDays, consentDone: consentDone
+        )
+    }
+
+    /// A Pro day can be earned right now (spec-pro-backup M5.4): exactly when ads would
+    /// show, which a running Pro day already rules out by making the person Pro.
+    var isProDayOffered: Bool {
+        let p = policyInputs
+        return ProTrial.isOffered(
+            adsEnabled: p.adsEnabled, storeIsPro: entitlements.storeEntitlements.isPro,
+            proDayUntil: entitlements.proDayUntil, firstLaunchAt: p.firstLaunchAt,
             now: p.now, graceDays: p.graceDays, consentDone: consentDone
         )
     }
@@ -146,11 +165,11 @@ final class AdsService {
         }
     }
 
-    /// Shows the rewarded ad and says whether the person earned the reward. False when
-    /// no ad could be loaded or it was closed early.
-    func showRewarded() async -> Bool {
+    /// Shows the rewarded ad and says how it went: watched to the end, closed early, or
+    /// no ad to show (which deserves a "try again" message; closing early does not).
+    func showRewarded() async -> RewardOutcome {
         if rewarded == nil { await loadRewarded() }
-        guard shouldShowAds, let ad = rewarded, let controller = Self.topViewController() else { return false }
+        guard shouldShowAds, let ad = rewarded, let controller = Self.topViewController() else { return .unavailable }
         rewarded = nil
         rewardedReady = false
         let earned = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
@@ -160,7 +179,7 @@ final class AdsService {
         }
         presenter = nil
         Task { await loadRewarded() }
-        return earned
+        return earned ? .earned : .notEarned
     }
 
     // MARK: Presenting

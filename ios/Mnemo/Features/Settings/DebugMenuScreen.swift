@@ -67,7 +67,16 @@ struct DebugMenuScreen: View {
                     StoreKitTesting.clearPurchases()
                     Task { await app.entitlements.refresh() }
                 }
+                LabeledContent("Pro day", value: app.entitlements.proDayUntil.map { "until \(ProDayText.until($0))" } ?? "None")
+                LabeledContent("Pro day offered", value: app.ads.isProDayOffered ? "Yes" : "No")
                 Button("End theme trial") {
+                    app.settings.themeTrial = nil
+                    app.themes.refreshClock()
+                }
+                // Without watching an ad, to test what a Pro day unlocks and how it ends.
+                Button("Start Pro day without an ad") { app.entitlements.startProDay() }
+                Button("End Pro day") {
+                    app.entitlements.endProDay()
                     app.settings.themeTrial = nil
                     app.themes.refreshClock()
                 }

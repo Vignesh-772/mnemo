@@ -13,9 +13,17 @@ enum PurchaseOutcome: Equatable {
 /// for what is owned now, and `Transaction.updates` for purchases, renewals and
 /// refunds that happen while the app runs or on another device. StoreKit works
 /// offline, so nothing is cached here.
+///
+/// A Pro day earned with a rewarded ad (M5.4) is folded in here, so every Pro gate, the
+/// voice limit and "no ads" follow it without knowing it exists.
 @MainActor @Observable
 final class EntitlementStore {
-    private(set) var entitlements = Entitlements.free
+    /// What StoreKit says, without the Pro day.
+    private(set) var storeEntitlements = Entitlements.free
+    /// When the running Pro day ends, or nil.
+    private(set) var proDayUntil: Date?
+    /// Bumped when a Pro day ends, so everything reading `entitlements` redraws on time.
+    private var clock = Date()
     /// Loaded products by App Store id, for prices.
     private(set) var products: [String: Product] = [:]
     /// Set when the last attempt to load products failed (no network, or products not yet live).
@@ -23,20 +31,86 @@ final class EntitlementStore {
 
     @ObservationIgnored private let catalog: ThemeCatalog
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let saveProDay: @MainActor (Date?) -> Void
     @ObservationIgnored private var listener: Task<Void, Never>?
+    @ObservationIgnored private var expiryTimer: Task<Void, Never>?
 
-    init(catalog: ThemeCatalog, entitlements: Entitlements = .free, now: @escaping () -> Date = Date.init) {
+    init(
+        catalog: ThemeCatalog,
+        entitlements: Entitlements = .free,
+        proDayUntil: Date? = nil,
+        saveProDay: @escaping @MainActor (Date?) -> Void = { _ in },
+        now: @escaping () -> Date = Date.init
+    ) {
         self.catalog = catalog
-        self.entitlements = entitlements
+        self.storeEntitlements = entitlements
+        self.proDayUntil = proDayUntil
+        self.saveProDay = saveProDay
         self.now = now
+        refreshClock()
     }
 
     /// Sets what is owned without asking StoreKit, for tests and previews.
     func apply(_ entitlements: Entitlements) {
-        self.entitlements = entitlements
+        storeEntitlements = entitlements
+    }
+
+    /// What the person may use right now: the store's answer, with Pro on during a Pro day.
+    var entitlements: Entitlements {
+        _ = clock
+        return ProTrial.fold(storeEntitlements, until: proDayUntil, now: now())
     }
 
     var isPro: Bool { entitlements.isPro }
+
+    /// A Pro day is running. It may overlap a subscription; `isProDayOnly` tells them apart.
+    var isProDayActive: Bool {
+        _ = clock
+        return ProTrial.isActive(now: now(), until: proDayUntil)
+    }
+
+    /// Pro comes only from a Pro day, so it ends at `proDayUntil`.
+    var isProDayOnly: Bool { isProDayActive && !storeEntitlements.isPro }
+
+    // MARK: Pro day
+
+    /// Starts a 24-hour Pro day, after the rewarded ad has paid for it, and returns its end.
+    @discardableResult
+    func startProDay() -> Date {
+        let end = ProTrial.end(startingAt: now())
+        proDayUntil = end
+        saveProDay(end)
+        refreshClock()
+        return end
+    }
+
+    /// Ends a running Pro day at once (the Debug menu).
+    func endProDay() {
+        proDayUntil = nil
+        saveProDay(nil)
+        refreshClock()
+    }
+
+    /// Forgets a Pro day that is over (or whose end the clock can no longer vouch for),
+    /// and schedules the redraw for the moment a running one ends. Also called when the
+    /// app comes back to the foreground, because a suspended timer may have missed it.
+    func refreshClock() {
+        clock = now()
+        expiryTimer?.cancel()
+        expiryTimer = nil
+        guard let until = proDayUntil else { return }
+        guard ProTrial.isActive(now: clock, until: until) else {
+            proDayUntil = nil
+            saveProDay(nil)
+            return
+        }
+        let wait = until.timeIntervalSince(clock) + 0.25
+        expiryTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            self?.refreshClock()
+        }
+    }
 
     /// Every product the app sells.
     var productIDs: [String] { [ProductIDs.proMonthly] + ProductIDs.exclusiveThemeIDs(in: catalog) }
@@ -83,7 +157,7 @@ final class EntitlementStore {
            let state = await billingRetryState() {
             records.append(EntitlementRecord(productID: ProductIDs.proMonthly, kind: .subscription(state)))
         }
-        entitlements = EntitlementResolver.resolve(records, now: now())
+        storeEntitlements = EntitlementResolver.resolve(records, now: now())
     }
 
     private func billingRetryState() async -> SubscriptionState? {

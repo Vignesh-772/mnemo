@@ -17,7 +17,8 @@ struct EditorRequest: Identifiable, Equatable {
 }
 
 /// Which Pro prompt to show. Pro-locked controls open the paywall when
-/// `paywall_enabled` is on, and a small "coming soon" sheet otherwise.
+/// `paywall_enabled` is on, the Pro day sheet when a Pro day can be earned, and a small
+/// "coming soon" sheet otherwise.
 struct ProPrompt: Identifiable, Equatable {
     let id = UUID()
 }
@@ -65,7 +66,23 @@ final class AppContainer {
 
     /// Whether any Pro surface shows at all (`ProGate.showsPro`).
     var showsPro: Bool {
-        ProGate.showsPro(paywallEnabled: config.config.paywallEnabled, entitlements: entitlements.entitlements)
+        ProGate.showsPro(
+            paywallEnabled: config.config.paywallEnabled,
+            entitlements: entitlements.entitlements,
+            proDayOffered: ads.isProDayOffered
+        )
+    }
+
+    /// Shows the rewarded ad and, if it was watched to the end, starts a Pro day
+    /// (spec-pro-backup M5.4). Started from a theme, that theme is tried for the same
+    /// day, which also lets an exclusive one be seen; the selection is left alone, so
+    /// the app goes back to it when the day ends.
+    func earnProDay(trying theme: Theme? = nil) async -> RewardOutcome {
+        let outcome = await ads.showRewarded()
+        guard outcome == .earned else { return outcome }
+        let end = entitlements.startProDay()
+        if let theme { themes.startTrial(for: theme, until: end) }
+        return outcome
     }
 
     @ObservationIgnored private var cover: PrivacyCover?
@@ -86,7 +103,11 @@ final class AppContainer {
         self.firebase = firebase
         let catalog = ThemeCatalog.loadBundled()
         self.catalog = catalog
-        let entitlements = EntitlementStore(catalog: catalog)
+        let entitlements = EntitlementStore(
+            catalog: catalog,
+            proDayUntil: settings.proTrialUntil,
+            saveProDay: { settings.proTrialUntil = $0 }
+        )
         self.entitlements = entitlements
         let wallpapers = WallpaperStore(directory: wallpaperDirectory)
         self.wallpapers = wallpapers
@@ -198,6 +219,7 @@ final class AppContainer {
             container.lock.didBecomeActive()
             if !container.backup.isConnected { Task { await container.backup.account.restore() } }
             container.themes.refreshClock()
+            container.entitlements.refreshClock()
             Task { await container.entitlements.refresh() }
             container.reminders.replan()
             container.updates.evaluate()

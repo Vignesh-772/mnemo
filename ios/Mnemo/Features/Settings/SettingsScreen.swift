@@ -9,8 +9,13 @@ struct SettingsScreen: View {
 
     @State private var showPaywall = false
     /// Mnemo Pro is not a locked item, so it opens the paywall itself; the placeholder
-    /// stands in while `paywall_enabled` is off.
-    private var proRowLabel: String { app.entitlements.isPro ? "Active" : (app.config.config.paywallEnabled ? "" : "Coming soon") }
+    /// stands in while `paywall_enabled` is off. A Pro day says when it ends.
+    private var proRowLabel: String {
+        if app.entitlements.isProDayOnly, let until = app.entitlements.proDayUntil { return "Pro until \(ProDayText.until(until))" }
+        if app.entitlements.isPro { return "Active" }
+        if app.config.config.paywallEnabled { return "" }
+        return app.ads.isProDayOffered ? "Free for 24 h" : "Coming soon"
+    }
     @State private var notificationsDenied = false
     @State private var locationDenied = false
     @State private var lockUnavailable = false

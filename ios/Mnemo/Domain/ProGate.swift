@@ -52,10 +52,12 @@ enum ProGate {
 
     // MARK: Showing Pro at all
 
-    /// With the paywall off and nothing bought, no Pro surface is shown: no Pro row, no
-    /// locks, no "coming soon". App Review rejects placeholder content (guideline 2.1).
-    static func showsPro(paywallEnabled: Bool, entitlements: Entitlements) -> Bool {
-        paywallEnabled || entitlements.isPro || !entitlements.ownedProducts.isEmpty
+    /// Pro surfaces show only while Pro can be had: the paywall is on, a Pro day can be
+    /// earned with a rewarded ad, or the person already has Pro or a purchase (spec §4.9).
+    /// Otherwise no Pro row, no locks, no "coming soon": App Review rejects placeholder
+    /// content (guideline 2.1).
+    static func showsPro(paywallEnabled: Bool, entitlements: Entitlements, proDayOffered: Bool = false) -> Bool {
+        paywallEnabled || proDayOffered || entitlements.isPro || !entitlements.ownedProducts.isEmpty
     }
 }
 

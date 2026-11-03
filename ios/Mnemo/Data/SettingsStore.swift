@@ -70,6 +70,8 @@ final class SettingsStore {
         // M5 (spec-pro-backup M5.4): a 24-hour theme try-out earned with a rewarded ad.
         static let themeTrialUntil = "theme_trial_until"
         static let themeTrialID = "theme_trial_id"
+        // A Pro day (spec-pro-backup M5.4): all of Pro for 24 hours, earned with a rewarded ad.
+        static let proTrialUntil = "pro_trial_until"
         // M5 choices that follow from M5.2: a wallpaper (nil follows the theme) and a
         // reminder sound (nil follows the theme, then the chime).
         static let wallpaperID = "wallpaper_id"
@@ -109,6 +111,11 @@ final class SettingsStore {
 
     var themeTrialUntil: Date? {
         didSet { Self.store(themeTrialUntil, forKey: Key.themeTrialUntil, in: defaults) }
+    }
+
+    /// When the running Pro day ends; nil when there is none. `EntitlementStore` reads it.
+    var proTrialUntil: Date? {
+        didSet { Self.store(proTrialUntil, forKey: Key.proTrialUntil, in: defaults) }
     }
 
     /// nil follows the theme; `"none"`, `"custom"` or a bundled wallpaper id otherwise.
@@ -196,6 +203,7 @@ final class SettingsStore {
         coachMarkShown = defaults.bool(forKey: Key.coachMarkShown)
         themeTrialID = defaults.string(forKey: Key.themeTrialID)
         themeTrialUntil = Self.load(Key.themeTrialUntil, from: defaults)
+        proTrialUntil = Self.load(Key.proTrialUntil, from: defaults)
         wallpaperID = defaults.string(forKey: Key.wallpaperID)
         notificationSoundID = defaults.string(forKey: Key.notificationSoundID)
         backupFrequency = defaults.string(forKey: Key.backupFrequency).flatMap(BackupFrequency.init(rawValue:)) ?? .weekly

@@ -96,8 +96,7 @@ final class VoiceRecorder {
     @ObservationIgnored private var segment = 0
     @ObservationIgnored private var restarts = 0
     @ObservationIgnored private var emptyFailures = 0
-    @ObservationIgnored private var committed = ""
-    @ObservationIgnored private var partial = ""
+    @ObservationIgnored private var words = TranscriptAccumulator()
     @ObservationIgnored private var fileURL: URL?
     @ObservationIgnored private var startedAt: Date?
     @ObservationIgnored private var ticker: Task<Void, Never>?
@@ -130,8 +129,7 @@ final class VoiceRecorder {
         reachedLimit = false
         transcriptionNote = nil
         transcript = ""
-        committed = ""
-        partial = ""
+        words = TranscriptAccumulator()
         elapsed = 0
         restarts = 0
         emptyFailures = 0
@@ -207,11 +205,11 @@ final class VoiceRecorder {
         task?.cancel()
         task = nil
         request = nil
-        commitPartial()
+        words.commit()
         publishTranscript()
 
         let capture = VoiceCapture(
-            transcript: committed,
+            transcript: words.text,
             durationMs: duration,
             temporaryFile: sink.fileWasWritten ? fileURL : nil,
             keepAudioRequested: keepAudio
@@ -283,8 +281,10 @@ final class VoiceRecorder {
 
         segment += 1
         let current = segment
-        task = Self.makeTask(recognizer: recognizer, request: request) { [weak self] text, isFinal, error in
-            Task { @MainActor in self?.handle(text: text, isFinal: isFinal, error: error, segment: current) }
+        task = Self.makeTask(recognizer: recognizer, request: request) { [weak self] text, utteranceEnded, isFinal, error in
+            Task { @MainActor in
+                self?.handle(text: text, utteranceEnded: utteranceEnded, isFinal: isFinal, error: error, segment: current)
+            }
         }
     }
 
@@ -294,23 +294,30 @@ final class VoiceRecorder {
     nonisolated private static func makeTask(
         recognizer: SFSpeechRecognizer,
         request: SFSpeechAudioBufferRecognitionRequest,
-        handler: @escaping @Sendable (String?, Bool, NSError?) -> Void
+        handler: @escaping @Sendable (_ text: String?, _ utteranceEnded: Bool, _ isFinal: Bool, _ error: NSError?) -> Void
     ) -> SFSpeechRecognitionTask {
         recognizer.recognitionTask(with: request) { result, error in
-            handler(result?.bestTranscription.formattedString, result?.isFinal ?? false, error as NSError?)
+            // The recognizer attaches metadata to the result that closes an utterance,
+            // which since iOS 17 can happen at a pause without `isFinal` (spec §4.4).
+            handler(
+                result?.bestTranscription.formattedString,
+                result?.speechRecognitionMetadata != nil,
+                result?.isFinal ?? false,
+                error as NSError?
+            )
         }
     }
 
-    private func handle(text: String?, isFinal: Bool, error: NSError?, segment current: Int) {
+    private func handle(text: String?, utteranceEnded: Bool, isFinal: Bool, error: NSError?, segment current: Int) {
         guard current == segment else { return }  // a segment we already moved on from
         if let text, !text.isEmpty {
-            partial = text
+            words.receive(text, utteranceEnded: utteranceEnded)
             emptyFailures = 0
             publishTranscript()
         }
         guard isFinal || error != nil else { return }
 
-        commitPartial()
+        words.commit()
         publishTranscript()
         task = nil
         request = nil
@@ -331,16 +338,8 @@ final class VoiceRecorder {
         startSegment()
     }
 
-    private func commitPartial() {
-        let text = partial.trimmingCharacters(in: .whitespacesAndNewlines)
-        partial = ""
-        guard !text.isEmpty else { return }
-        committed = committed.isEmpty ? text : committed + " " + text
-    }
-
     private func publishTranscript() {
-        let live = partial.trimmingCharacters(in: .whitespacesAndNewlines)
-        transcript = [committed, live].filter { !$0.isEmpty }.joined(separator: " ")
+        transcript = words.text
     }
 
     private func waitForFinalResult(timeout: TimeInterval) async {

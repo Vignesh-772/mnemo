@@ -13,7 +13,8 @@ struct PaywallView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if app.entitlements.isPro {
+                // A Pro day alone still shows the store: the day ends, a subscription doesn't.
+                if app.entitlements.storeEntitlements.isPro {
                     ProActiveView()
                 } else {
                     storeView
@@ -62,8 +63,9 @@ extension PaywallView {
     }
 }
 
-/// Above the store buttons: a hero, then the benefits of spec §8.
+/// Above the store buttons: a hero, then the benefits of spec §8, then the Pro day.
 private struct PaywallMarketing: View {
+    @Environment(AppContainer.self) private var app
     @Environment(\.mnemo) private var theme
 
     var body: some View {
@@ -81,6 +83,11 @@ private struct PaywallMarketing: View {
             .frame(maxWidth: .infinity)
             ProBenefitsList(spacing: Metrics.unit * 1.5)
             AlwaysFreeNote(framed: false)
+            ProDayStatus()
+            // The free day sits just above the subscribe controls (spec-pro-backup M5.4).
+            if app.ads.isProDayOffered {
+                ProDayButton().frame(maxWidth: .infinity)
+            }
         }
         .foregroundStyle(theme.text)
         .padding(.horizontal, Metrics.screenPadding)
@@ -122,14 +129,17 @@ private struct ProActiveView: View {
     }
 }
 
-/// What a locked item leads to: the paywall when `paywall_enabled` is on, and a small
-/// "coming soon" sheet while it is off (spec-pro-backup M5.3).
+/// What a locked item leads to: the paywall when `paywall_enabled` is on, the Pro day
+/// sheet while it is off and a Pro day can be earned, and a small "coming soon" sheet
+/// otherwise (spec §4.9).
 struct ProUnlockView: View {
     @Environment(AppContainer.self) private var app
 
     var body: some View {
         if app.config.config.paywallEnabled {
             PaywallView()
+        } else if app.ads.isProDayOffered {
+            ProDaySheet()
         } else {
             ProComingSoonSheet()
         }

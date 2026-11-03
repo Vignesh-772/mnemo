@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Settings → Appearance → Theme Store (spec-pro-backup M5.4): every theme in three
 /// sections, Free, Pro and Exclusive. Locked themes open a live preview; exclusives can
-/// be bought on the card; with ads on, a locked theme can be tried for 24 hours.
+/// be bought on the card while the paywall is on; while a Pro day can be earned, a
+/// locked theme can be tried for 24 hours, with all of Pro (spec-pro-backup M5.4).
 struct ThemeStoreScreen: View {
     @Environment(AppContainer.self) private var app
     @Environment(\.mnemo) private var theme
@@ -18,8 +19,11 @@ struct ThemeStoreScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.unit * 3) {
-                if let trial = app.themes.activeTrial, let tried = app.catalog.theme(id: trial.themeID) {
+                if let trial = app.themes.activeTrial, let tried = app.catalog.theme(id: trial.themeID),
+                   !app.themes.isUnlocked(tried) || app.entitlements.isProDayOnly {
                     trialBanner(tried, until: trial.until)
+                } else {
+                    ProDayStatus()
                 }
                 if let note {
                     Text(note).font(theme.typography.caption).foregroundStyle(theme.textSecondary)
@@ -115,10 +119,10 @@ struct ThemeStoreScreen: View {
     private func tryForADay(_ item: Theme) async {
         busyTheme = item.id
         defer { busyTheme = nil }
-        if await app.ads.showRewarded() {
-            app.themes.startTrial(for: item)
+        switch await app.earnProDay(trying: item) {
+        case .earned, .notEarned:
             note = nil
-        } else {
+        case .unavailable:
             note = "No ad is available right now. Try again in a moment."
         }
     }
@@ -223,8 +227,11 @@ private struct ThemeCard: View {
         case .paid:
             if unlocked {
                 badgeLabel("Owned", filled: false)
-            } else {
+            } else if app.config.config.paywallEnabled {
                 badgeLabel(app.entitlements.product(for: item)?.displayPrice ?? "$0.99", filled: true)
+            } else {
+                // Not on sale yet, so no price; it can still be tried with a Pro day.
+                badgeLabel("Exclusive", filled: true)
             }
         }
     }
@@ -245,7 +252,8 @@ private struct ThemeCard: View {
             Text("Trying it for 24 h").font(current.typography.caption).foregroundStyle(current.accent)
         } else if !unlocked {
             HStack(spacing: 8) {
-                if item.tier == .paid {
+                // No Buy while the paywall is off: it could only say "coming soon" (spec §4.9).
+                if item.tier == .paid, app.config.config.paywallEnabled {
                     Button(action: onBuy) {
                         Text(isBusy ? "…" : "Buy").font(current.typography.caption.weight(.semibold)).padding(.horizontal, 10).frame(minHeight: 32)
                             .foregroundStyle(current.onPrimary)
@@ -255,7 +263,7 @@ private struct ThemeCard: View {
                     .disabled(isBusy)
                     .accessibilityLabel("Buy \(item.name)")
                 }
-                if app.ads.shouldShowAds && !app.entitlements.isPro {
+                if app.ads.isProDayOffered {
                     Button(action: onTry) {
                         Text("Try for 24 h").font(current.typography.caption.weight(.semibold)).padding(.horizontal, 10).frame(minHeight: 32)
                             .foregroundStyle(current.text)

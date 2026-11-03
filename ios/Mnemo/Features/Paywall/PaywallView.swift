@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The paywall while `paywall_enabled` is off: the benefits from spec §8 and a disabled
-/// call to action. The real paywall is `PaywallView`.
+/// The paywall while `paywall_enabled` is off: the benefits from spec §8 and, while a
+/// Pro day can be earned, its button. Only with neither does the old disabled "coming
+/// soon" button remain. The real paywall is `PaywallView`.
 struct PaywallPlaceholderView: View {
+    @Environment(AppContainer.self) private var app
     @Environment(\.mnemo) private var theme
     @Environment(\.dismiss) private var dismiss
 
@@ -13,10 +15,15 @@ struct PaywallPlaceholderView: View {
                     hero
                     ProBenefitsList()
                     AlwaysFreeNote()
+                    ProDayStatus()
 
-                    Button("Start 7-day free trial · coming soon") {}
-                        .buttonStyle(.mnemoPrimary)
-                        .disabled(true)
+                    if app.ads.isProDayOffered {
+                        ProDayButton(prominent: true) { dismiss() }
+                    } else if !app.entitlements.isProDayActive {
+                        Button("Start 7-day free trial · coming soon") {}
+                            .buttonStyle(.mnemoPrimary)
+                            .disabled(true)
+                    }
                 }
                 .padding(Metrics.screenPadding)
             }
@@ -37,7 +44,7 @@ struct PaywallPlaceholderView: View {
             Text("Make Mnemo yours")
                 .font(theme.typography.display(.title, size: 28, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
-            Text("Mnemo Pro is on its way.")
+            Text(app.ads.isProDayOffered || app.entitlements.isProDayActive ? "Every Pro feature, free for a day." : "Mnemo Pro is on its way.")
                 .font(theme.typography.body())
                 .foregroundStyle(theme.textSecondary)
         }

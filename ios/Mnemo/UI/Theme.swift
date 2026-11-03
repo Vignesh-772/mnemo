@@ -261,8 +261,10 @@ final class ThemeStore {
         refreshClock()
     }
 
-    func startTrial(for theme: Theme) {
-        settings.themeTrial = ThemeTrial.start(themeID: theme.id, now: Date())
+    /// `until` lets a Pro day end the theme trial at the same moment as itself.
+    func startTrial(for theme: Theme, until: Date? = nil) {
+        settings.themeTrial = until.map { ThemeTrial(themeID: theme.id, until: $0) }
+            ?? ThemeTrial.start(themeID: theme.id, now: Date())
         refreshClock()
     }
 
