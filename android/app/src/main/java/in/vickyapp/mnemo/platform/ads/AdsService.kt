@@ -268,13 +268,13 @@ class AdsService(
      * Shows the rewarded ad and says whether the person earned the reward. False when no ad could be loaded in
      * time, or it was closed early.
      */
-    suspend fun showRewarded(host: Activity): Boolean {
-        if (!shouldShowAds.value) return false
+    suspend fun showRewarded(host: Activity): RewardOutcome {
+        if (!shouldShowAds.value) return RewardOutcome.Unavailable
         if (rewarded == null) {
             loadRewarded()
             withTimeoutOrNull(AdsConfig.REWARDED_LOAD_TIMEOUT_MS) { rewardedReady.first { it } }
         }
-        val ad = rewarded ?: return false
+        val ad = rewarded ?: return RewardOutcome.Unavailable
         rewarded = null
         _rewardedReady.value = false
         val earned = suspendCancellableCoroutine { cont ->
@@ -291,6 +291,16 @@ class AdsService(
             ad.show(host) { reward = true }
         }
         loadRewarded()
-        return earned
+        return if (earned) RewardOutcome.Earned else RewardOutcome.NotEarned
     }
+}
+
+enum class RewardOutcome {
+    Earned,
+
+    /** The ad was closed before its reward. */
+    NotEarned,
+
+    /** No ad could be loaded, or ads may not show. */
+    Unavailable,
 }

@@ -41,10 +41,10 @@
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
 
-        <!-- Google's sample AdMob app id (spec M5.6): test ads only. AdsConfig.APPLICATION_ID must equal it. -->
+        <!-- Set per build type in build.gradle.kts (spec M5.6): Google's sample app in debug, Mnemo's own in release. -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="${admobAppId}" />
 
         <!-- The Mobile Ads SDK must not start by itself: it may not run before the UMP consent flow, nor at all for Pro
              or when ads are off. AdsService initialises it once ads are allowed. -->

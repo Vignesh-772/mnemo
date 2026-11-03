@@ -3,14 +3,39 @@ import UserMessagingPlatform
 import Observation
 import UIKit
 
-/// Ad ids in one place (spec-pro-backup M5.6). These are Google's sample ids, which show
-/// test ads only; the real ones replace them once the AdMob app exists. The application
-/// id also sits in `project.yml` (`ADMOB_APP_ID`, copied into Info.plist), and a test
-/// keeps the two equal.
+/// One build's AdMob ids.
+struct AdIDs: Equatable {
+    var applicationID: String
+    var nativeUnitID: String
+    var rewardedUnitID: String
+}
+
+/// Ad ids in one place (spec-pro-backup M5.6). Release builds use Mnemo's own AdMob units;
+/// Debug builds keep Google's samples, because tapping a real ad from a development build
+/// counts as invalid traffic and can get the AdMob account suspended. The application id
+/// also sits in `project.yml` (`ADMOB_APP_ID` per configuration, copied into Info.plist),
+/// and a test keeps the two equal.
 enum AdsConfig {
-    static let applicationID = "ca-app-pub-3940256099942544~1458002511"
-    static let nativeUnitID = "ca-app-pub-3940256099942544/3986624511"
-    static let rewardedUnitID = "ca-app-pub-3940256099942544/1712485313"
+    /// Mnemo (iOS) in AdMob account pub-9895139429144805, created 3 Nov 2026.
+    static let release = AdIDs(
+        applicationID: "ca-app-pub-9895139429144805~8262756444",
+        nativeUnitID: "ca-app-pub-9895139429144805/9259931318",
+        rewardedUnitID: "ca-app-pub-9895139429144805/9442929992"
+    )
+    /// Google's samples: they only ever serve test ads.
+    static let test = AdIDs(
+        applicationID: "ca-app-pub-3940256099942544~1458002511",
+        nativeUnitID: "ca-app-pub-3940256099942544/3986624511",
+        rewardedUnitID: "ca-app-pub-3940256099942544/1712485313"
+    )
+    #if DEBUG
+    static let current = test
+    #else
+    static let current = release
+    #endif
+    static var applicationID: String { current.applicationID }
+    static var nativeUnitID: String { current.nativeUnitID }
+    static var rewardedUnitID: String { current.rewardedUnitID }
     /// Native ads kept ready for the Timeline; an ad object may be on screen only once.
     static let nativeAdsToKeep = 3
     /// Native ads expire after about an hour; ask again a little before that.

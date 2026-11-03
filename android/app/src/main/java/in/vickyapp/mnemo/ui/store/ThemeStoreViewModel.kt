@@ -14,6 +14,7 @@ import `in`.vickyapp.mnemo.domain.ThemeSelection
 import `in`.vickyapp.mnemo.domain.ThemeSpec
 import `in`.vickyapp.mnemo.domain.ThemeTier
 import `in`.vickyapp.mnemo.domain.ThemeTrial
+import `in`.vickyapp.mnemo.platform.ads.RewardOutcome
 import `in`.vickyapp.mnemo.platform.billing.ProductsState
 import `in`.vickyapp.mnemo.platform.billing.PurchaseOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -131,15 +132,13 @@ class ThemeStoreViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** The rewarded ad pays for a day with the theme (spec M5.4). */
+    /** The rewarded ad pays for a Pro day, spent wearing this theme (spec M5.4). */
     fun tryForADay(activity: Activity, card: ThemeCard) {
         viewModelScope.launch {
             busy.value = card.id
-            if (container.ads.showRewarded(activity)) {
-                container.settings.startThemeTrial(ThemeTrial.start(card.id, container.clock.millis()))
-                note.value = null
-            } else {
-                note.value = StoreNote(R.string.store_note_no_ad)
+            note.value = when (container.earnProDay(activity, card.id)) {
+                RewardOutcome.Earned, RewardOutcome.NotEarned -> null
+                RewardOutcome.Unavailable -> StoreNote(R.string.store_note_no_ad)
             }
             busy.value = null
         }

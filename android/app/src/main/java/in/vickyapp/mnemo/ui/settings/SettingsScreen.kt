@@ -77,6 +77,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.BuildConfig
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.rememberWeekdayTimeFormatter
 import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.data.settings.AppSettings
 import `in`.vickyapp.mnemo.data.settings.Appearance
@@ -113,6 +114,8 @@ fun SettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val isPro by viewModel.isPro.collectAsStateWithLifecycle()
+    val proDayUntil by viewModel.proDayUntil.collectAsStateWithLifecycle()
+    val formatWeekdayTime = rememberWeekdayTimeFormatter()
     val adPrivacyOptions by viewModel.adPrivacyOptionsRequired.collectAsStateWithLifecycle()
     val locales by viewModel.locales.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -370,7 +373,8 @@ fun SettingsScreen(
             item {
                 ClickRow(
                     title = stringResource(R.string.settings_pro),
-                    subtitle = stringResource(if (isPro) R.string.settings_pro_active else R.string.settings_pro_hint),
+                    subtitle = proDayUntil?.let { stringResource(R.string.pro_day_until, formatWeekdayTime(it)) }
+                        ?: stringResource(if (isPro) R.string.settings_pro_active else R.string.settings_pro_hint),
                     icon = R.drawable.ic_workspace_premium,
                     onClick = onOpenPaywall,
                 )

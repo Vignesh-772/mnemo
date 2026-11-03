@@ -41,6 +41,8 @@ import `in`.vickyapp.mnemo.platform.ReviewCoordinator
 import `in`.vickyapp.mnemo.platform.Sharing
 import `in`.vickyapp.mnemo.platform.SystemDefaultClock
 import `in`.vickyapp.mnemo.platform.ads.AdsService
+import `in`.vickyapp.mnemo.platform.ads.RewardOutcome
+import `in`.vickyapp.mnemo.domain.ProDay
 import `in`.vickyapp.mnemo.platform.billing.BillingGateway
 import `in`.vickyapp.mnemo.platform.billing.EntitlementCache
 import `in`.vickyapp.mnemo.platform.billing.EntitlementStore
@@ -149,11 +151,22 @@ class AppContainer(private val app: Application) {
             allowPretend = BuildConfig.DEBUG,
             scope = applicationScope,
             ticks = foregrounds,
+            proDayUntil = settings.settings.map { it.proTrialUntil },
         )
     }
 
     val ads: AdsService by lazy {
         AdsService(app, settings, config, entitlements.entitlements, foregrounds, clock, applicationScope)
+    }
+
+    /**
+     * Shows a rewarded ad and, once it is earned, starts a Pro day (spec M5.4). From a theme card or preview,
+     * [themeId] is also tried for the same day.
+     */
+    suspend fun earnProDay(activity: android.app.Activity, themeId: String? = null): RewardOutcome {
+        val outcome = ads.showRewarded(activity)
+        if (outcome == RewardOutcome.Earned) settings.startProDay(ProDay.endFrom(clock.millis()), themeId)
+        return outcome
     }
 
     /** Emits the current time now, and again the moment a running theme trial ends, so the look reverts on time. */

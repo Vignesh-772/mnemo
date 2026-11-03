@@ -32,6 +32,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val isPro: StateFlow<Boolean> = container.entitlements.entitlements.map { it.isPro }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** The end of a running Pro day, for "Pro until …" (spec M5.4). */
+    val proDayUntil: StateFlow<Long?> = container.entitlements.entitlements.map { it.proDayUntil }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private val _locales = MutableStateFlow<List<String>>(emptyList())
     val locales: StateFlow<List<String>> = _locales.asStateFlow()
 

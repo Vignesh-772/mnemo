@@ -36,6 +36,13 @@
     <string name="store_badge_exclusive">Exclusive</string>
     <string name="store_buy">Buy</string>
     <string name="store_try">Try for 24 h</string>
+    <string name="pro_day_title">Try Mnemo Pro</string>
+    <string name="pro_day_body">Watch a short ad to unlock every Pro feature for 24 hours.</string>
+    <string name="pro_day_watch">Watch ad</string>
+    <string name="pro_day_not_now">Not now</string>
+    <string name="pro_day_cta">Watch an ad · Pro free for 24 h</string>
+    <string name="pro_day_until">Pro until %1$s</string>
+    <string name="paywall_msg_pro_day">Pro is on for the next 24 hours. Enjoy!</string>
     <string name="store_trying">Trying %1$s until %2$s</string>
     <string name="store_on_trial">Trial running</string>
     <string name="store_note_owned">%1$s is yours. Thank you!</string>

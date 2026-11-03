@@ -203,11 +203,13 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        # Google's sample app id, until the AdMob app exists. AdsConfig.applicationID holds
-        # the same value and a test keeps the two equal.
-        ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
       configs:
+        Release:
+          # Mnemo (iOS) in AdMob. AdsConfig.release holds the same id and a test keeps the two equal.
+          ADMOB_APP_ID: ca-app-pub-9895139429144805~8262756444
         Debug:
+          # Google's sample app: a development build must never request real ads (AdsConfig.test).
+          ADMOB_APP_ID: ca-app-pub-3940256099942544~1458002511
           # Debug builds for the simulator can run Mnemo.storekit without Xcode attached:
           # StoreKitTest is linked weakly from the platform's Developer frameworks, and the
           # app starts an SKTestSession only when MNEMO_STOREKIT_FILE is set. Release and

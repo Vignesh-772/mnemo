@@ -73,10 +73,30 @@ the paywall.
   the price, or "Owned".
 - **Buying:** an exclusive theme goes through the platform purchase flow. iOS
   may use `ProductView` inside the card.
-- **Rewarded trial:** "Try for 24 h" appears when ads are on and the user isn't Pro.
-  - It shows a rewarded ad. On reward, set `theme_trial_until = now + 24h` and
-    `theme_trial_id`.
-  - When the trial expires, the app falls back to the last theme the user owned.
+- **Pro day (rewarded):** one rewarded ad unlocks all of Pro for 24 hours.
+  - **Offered** while ads would show (the M5.6 conditions: ads on, not Pro, the
+    grace period over, consent done), and no Pro day is running. "Watch an ad ·
+    Pro free for 24 h" appears on the paywall under its button, in the Pro day
+    sheet (spec §4.9), and as "Try for 24 h" on locked theme cards and previews.
+    iOS puts it at the end of the paywall's marketing content, above the
+    StoreKit controls, because `SubscriptionStoreView` has no place under its
+    own button. A font, wallpaper or sound preview applies the item once the
+    reward comes.
+  - **On reward:** set `pro_trial_until = now + 24h`. Started from a theme card
+    or preview, also set `theme_trial_id` and `theme_trial_until` to the same
+    end, so that theme (an exclusive one too) is on screen for the day and the
+    selection is left alone.
+  - **While it runs,** `isPro` is true everywhere: Pro themes, fonts,
+    wallpapers, sounds, 30-minute voice notes, and no ads. Exclusive themes
+    still need their product, except the one on a theme trial.
+  - **`ProTrial.isActive(now, until)`** = `now < until && until − now ≤ 24h`.
+    An end more than a day away means the clock was set back, so it counts as
+    over.
+  - **When it ends,** everything falls back as for a lapsed subscription. The
+    theme returns to the last one the user owned; a Pro theme they chose during
+    the day falls back to the free default. Settings shows "Pro until
+    <weekday> <time>" while it runs.
+  - **Debug menu:** start or end a Pro day without an ad.
 
 **Exclusive themes to add to `themes.json`** (tier `paid`):
 
@@ -113,14 +133,24 @@ Placements:
 - **Native ad card** in the Timeline after every `ads_feed_interval` entries,
   never as the first item. It is styled like an entry card and labelled
   "Sponsored", with the AdChoices icon left in place.
-- **Rewarded** only: "Try a premium theme for 24 h".
+- **Rewarded:** the Pro day (M5.4), shown only when the user taps for it.
 - Nowhere else. No interstitials, no app-open ads, and no ads in the editor,
-  onboarding, lock screen or paywall.
+  onboarding or lock screen. The paywall carries only the Pro day button.
 
 **iOS:** no ATT prompt. Add `GADApplicationIdentifier`, `SKAdNetworkItems`
 (Google's list) and `NSUserTrackingUsageDescription` (absent; we never ask).
 
-**Test ids** (Google samples) are used until the AdMob app exists:
+**Release ids** (AdMob account `pub-9895139429144805`, apps "Mnemo (Android)"
+and "Mnemo (iOS)", created 3 Nov 2026, not yet linked to a store):
+
+| | Android | iOS |
+|---|---|---|
+| App id | `ca-app-pub-9895139429144805~3202001458` | `ca-app-pub-9895139429144805~8262756444` |
+| Native ("Timeline native") | `ca-app-pub-9895139429144805/9192694731` | `ca-app-pub-9895139429144805/9259931318` |
+| Rewarded ("Pro day rewarded", reward 1 "Pro day") | `ca-app-pub-9895139429144805/5911925270` | `ca-app-pub-9895139429144805/9442929992` |
+
+**Debug builds use Google's samples**, because tapping a real ad from a
+development build is invalid traffic:
 
 | | Android | iOS |
 |---|---|---|
@@ -128,7 +158,10 @@ Placements:
 | Native | `ca-app-pub-3940256099942544/2247696110` | `ca-app-pub-3940256099942544/3986624511` |
 | Rewarded | `ca-app-pub-3940256099942544/5224354917` | `ca-app-pub-3940256099942544/1712485313` |
 
-Keep these ids in one config object per platform.
+Keep both sets in one config object per platform. The app id also goes into the
+manifest (Android `manifestPlaceholders["admobAppId"]` per build type) or
+Info.plist (iOS `ADMOB_APP_ID` per configuration). `app-ads.txt` is served at
+`https://mnemo-vickyapp.web.app/app-ads.txt`.
 
 **When ads ship,** update `docs/store/declarations.md`: Ads → Yes; Advertising
 ID → Yes; and in Data safety, Device or other IDs are shared with AdMob for

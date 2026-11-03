@@ -41,6 +41,8 @@ data class AppSettings(
     val coachSpeakShown: Boolean = false,
     /** M5: the running 24-hour theme trial, if any (`theme_trial_id` and `theme_trial_until`). */
     val themeTrial: ThemeTrial? = null,
+    /** The end of the Pro day a rewarded ad paid for (`pro_trial_until`, spec M5.4), if one was ever earned. */
+    val proTrialUntil: Long? = null,
     /** M5: null follows the theme; `"none"`, `"custom"` or a bundled wallpaper id otherwise. */
     val wallpaperId: String? = null,
     /** M5: null follows the theme's own sound, then the chime. */

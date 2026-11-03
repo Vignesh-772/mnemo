@@ -12,7 +12,8 @@ import `in`.vickyapp.mnemo.domain.ProGate
 import `in`.vickyapp.mnemo.domain.ProductIds
 import `in`.vickyapp.mnemo.domain.ThemeIds
 import `in`.vickyapp.mnemo.domain.ThemeTier
-import `in`.vickyapp.mnemo.domain.ThemeTrial
+import `in`.vickyapp.mnemo.domain.ProDay
+import `in`.vickyapp.mnemo.platform.ads.RewardOutcome
 import `in`.vickyapp.mnemo.domain.WallpaperPolicy
 import `in`.vickyapp.mnemo.platform.billing.PurchaseOutcome
 import `in`.vickyapp.mnemo.ui.nav.PreviewKind
@@ -28,7 +29,7 @@ data class PreviewState(
     /** An exclusive theme is bought on its own, so it offers a price instead of "Unlock with Pro". */
     val exclusive: Boolean = false,
     val price: String? = null,
-    /** "Try for 24 h" is offered: a theme, ads on, not Pro. */
+    /** "Try for 24 h" (a Pro day, spec M5.4) is offered: ads could show, so the person is not Pro. */
     val canTry: Boolean = false,
     val busy: Boolean = false,
     @StringRes val note: Int? = null,
@@ -56,7 +57,8 @@ class ProPreviewViewModel(
             unlocked = isUnlocked(entitlements),
             exclusive = exclusive,
             price = theme?.let(ProductIds::forTheme)?.let { container.entitlements.product(it)?.formattedPrice },
-            canTry = kind == PreviewKind.THEME && ads && !entitlements.isPro,
+            // A Pro day unlocks fonts, wallpapers and sounds as well as themes; ads only show to someone without Pro.
+            canTry = ProDay.canOffer(ads),
             busy = isBusy,
             note = currentNote,
         )
@@ -111,14 +113,18 @@ class ProPreviewViewModel(
         }
     }
 
+    /** The rewarded ad pays for a Pro day; a previewed theme is worn for that day, other items are applied. */
     fun tryForADay(activity: Activity, onDone: () -> Unit) {
         viewModelScope.launch {
             busy.value = true
-            if (container.ads.showRewarded(activity)) {
-                container.settings.startThemeTrial(ThemeTrial.start(id, container.clock.millis()))
-                onDone()
-            } else {
-                note.value = R.string.store_note_no_ad
+            val themeId = id.takeIf { kind == PreviewKind.THEME }
+            when (container.earnProDay(activity, themeId)) {
+                RewardOutcome.Earned -> {
+                    if (themeId == null) apply()
+                    onDone()
+                }
+                RewardOutcome.NotEarned -> Unit
+                RewardOutcome.Unavailable -> note.value = R.string.store_note_no_ad
             }
             busy.value = false
         }

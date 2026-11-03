@@ -5,8 +5,16 @@ import `in`.vickyapp.mnemo.domain.DebugOverrides
 import `in`.vickyapp.mnemo.domain.EntitlementResolver
 import `in`.vickyapp.mnemo.domain.Entitlements
 import `in`.vickyapp.mnemo.domain.ProductIds
+import `in`.vickyapp.mnemo.domain.ProDay
 import `in`.vickyapp.mnemo.domain.ThemeCatalog
+import `in`.vickyapp.mnemo.domain.withProDay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,7 +55,9 @@ sealed interface RestoreResult {
  * foreground, acknowledges new purchases, and keeps the answer so Pro works offline for seven days.
  *
  * [allowPretend] is true in debug builds only: it lets the Debug menu pretend to be Pro or to own a theme.
+ * A running Pro day (spec M5.4) counts as Pro on top of whatever the store said.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class EntitlementStore(
     private val gateway: BillingGateway,
     private val cache: EntitlementCache,
@@ -58,22 +68,43 @@ class EntitlementStore(
     scope: CoroutineScope,
     /** Ticks when the app returns to the foreground, so the 7-day trust window is re-checked even without a store answer. */
     ticks: Flow<Int>,
+    /** `pro_trial_until`: the end of the last Pro day a rewarded ad paid for, or null. */
+    private val proDayUntil: Flow<Long?> = flowOf(null),
 ) {
-    /** The effective entitlements: the cached store answer while it is trusted, plus debug pretending. */
-    val entitlements: StateFlow<Entitlements> = combine(cache.cached, debugOverrides, ticks) { cached, overrides, _ ->
-        effective(cached, overrides)
+    /**
+     * The Pro day's end, emitted again the moment it passes, so Pro switches off on time even if nothing
+     * else changes while the app is open.
+     */
+    private val proDay: Flow<Long?> = proDayUntil.distinctUntilChanged().flatMapLatest { until ->
+        flow {
+            emit(until)
+            val left = if (until != null && ProDay.isActive(clock.millis(), until)) until - clock.millis() else 0L
+            if (left > 0) {
+                delay(left + 50)
+                emit(until)
+            }
+        }
+    }
+
+    /** The effective entitlements: the cached store answer while it is trusted, a running Pro day, and debug pretending. */
+    val entitlements: StateFlow<Entitlements> = combine(cache.cached, debugOverrides, ticks, proDay) { cached, overrides, _, until ->
+        effective(cached, overrides, until)
     }.stateIn(scope, SharingStarted.Eagerly, Entitlements.FREE)
 
-    private fun effective(cached: Entitlements, overrides: DebugOverrides?): Entitlements {
-        val trusted = cached.trusted(clock.millis())
-        return if (allowPretend && overrides != null) trusted.withPretend(overrides.pretendPro, overrides.pretendOwned.toSet()) else trusted
+    private fun effective(cached: Entitlements, overrides: DebugOverrides?, proDayUntil: Long?): Entitlements {
+        val now = clock.millis()
+        val trusted = cached.trusted(now)
+        val pretended = if (allowPretend && overrides != null) trusted.withPretend(overrides.pretendPro, overrides.pretendOwned.toSet()) else trusted
+        // A subscriber gains nothing from a Pro day, and "Pro until …" would be wrong for them.
+        return if (pretended.isPro) pretended else pretended.withProDay(proDayUntil, now)
     }
 
     /**
      * The effective entitlements, once the saved answer has really been read. [entitlements] starts as "free"
      * until storage answers, which is wrong for a reminder that wakes a cold process for a Pro subscriber.
      */
-    suspend fun current(): Entitlements = combine(cache.cached, debugOverrides) { cached, overrides -> effective(cached, overrides) }.first()
+    suspend fun current(): Entitlements =
+        combine(cache.cached, debugOverrides, proDayUntil) { cached, overrides, until -> effective(cached, overrides, until) }.first()
 
     private val _products = MutableStateFlow<ProductsState>(ProductsState.Loading)
     val products: StateFlow<ProductsState> = _products.asStateFlow()

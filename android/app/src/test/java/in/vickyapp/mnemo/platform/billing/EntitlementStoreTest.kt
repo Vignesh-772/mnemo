@@ -5,6 +5,7 @@ import `in`.vickyapp.mnemo.TestCatalog
 import `in`.vickyapp.mnemo.domain.DebugOverrides
 import `in`.vickyapp.mnemo.domain.Entitlements
 import `in`.vickyapp.mnemo.domain.PaywallOffer
+import `in`.vickyapp.mnemo.domain.ProDay
 import `in`.vickyapp.mnemo.domain.ProductIds
 import `in`.vickyapp.mnemo.domain.PurchaseRecord
 import `in`.vickyapp.mnemo.domain.PurchaseState
@@ -12,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -32,11 +34,14 @@ class EntitlementStoreTest {
     private fun purchase(id: String, state: PurchaseState = PurchaseState.Purchased, acknowledged: Boolean = true) =
         PurchaseRecord(id, state, acknowledged, "token-$id")
 
+    private val proDayUntil = MutableStateFlow<Long?>(null)
+
     private fun TestScope.store(cache: InMemoryEntitlementCache = InMemoryEntitlementCache(), allowPretend: Boolean = false) =
         EntitlementStore(
             gateway, cache, overrides, TestCatalog.shipped, clock, allowPretend,
             scope = TestScope(UnconfinedTestDispatcher(testScheduler)).backgroundScope,
             ticks = ticks,
+            proDayUntil = proDayUntil,
         )
 
     @Test
@@ -189,6 +194,31 @@ class EntitlementStoreTest {
         val release = store(allowPretend = false)
         assertFalse("release build: the override is ignored", release.entitlements.value.isPro)
         assertFalse("release build: ownership too", release.entitlements.value.owns("theme_vintage"))
+    }
+
+    @Test
+    fun `a Pro day makes a free person Pro until it ends, then Pro switches off on time`() = runTest {
+        val cache = InMemoryEntitlementCache()
+        val store = store(cache)
+        proDayUntil.value = ProDay.endFrom(NOW)
+
+        assertTrue("Pro during the day", store.entitlements.value.isPro)
+        assertEquals("the end is known for 'Pro until'", NOW + DAY, store.entitlements.value.proDayUntil)
+        assertTrue("current() agrees, for a cold-started reminder", store.current().isPro)
+        assertFalse("a Pro day is never written into the store's cached answer", cacheValue(cache).isPro)
+
+        clock.nowMs = NOW + DAY + 1
+        advanceTimeBy(DAY + 100)
+        assertFalse("free again the moment the day is over, without a foreground tick", store.entitlements.value.isPro)
+    }
+
+    @Test
+    fun `a subscriber's entitlements show no Pro day`() = runTest {
+        val cache = InMemoryEntitlementCache(Entitlements(true, setOf(ProductIds.PRO_MONTHLY), checkedAt = NOW))
+        val store = store(cache)
+        proDayUntil.value = ProDay.endFrom(NOW)
+        assertTrue("still Pro", store.entitlements.value.isPro)
+        assertEquals("no 'Pro until' for a subscriber", null, store.entitlements.value.proDayUntil)
     }
 
     private suspend fun cacheValue(cache: InMemoryEntitlementCache): Entitlements = cache.cached.first()

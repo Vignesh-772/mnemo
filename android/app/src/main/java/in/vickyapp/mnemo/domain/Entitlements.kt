@@ -23,6 +23,11 @@ data class Entitlements(
     val ownedProducts: Set<String>,
     /** When the store was last asked, in epoch milliseconds. */
     val checkedAt: Long?,
+    /**
+     * The end of a running Pro day (spec M5.4), when that is the reason [isPro] is true. Never saved with the
+     * store's answer: only the effective entitlements carry it.
+     */
+    val proDayUntil: Long? = null,
 ) {
     fun owns(productId: String): Boolean = productId in ownedProducts
 

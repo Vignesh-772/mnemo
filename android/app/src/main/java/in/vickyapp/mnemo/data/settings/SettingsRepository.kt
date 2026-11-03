@@ -48,6 +48,7 @@ object SettingKeys {
     // M5. The names match iOS, which keeps the same four settings.
     val ThemeTrialId = stringPreferencesKey("theme_trial_id")
     val ThemeTrialUntil = longPreferencesKey("theme_trial_until")
+    val ProTrialUntil = longPreferencesKey("pro_trial_until")
     val WallpaperId = stringPreferencesKey("wallpaper_id")
     val NotificationSoundId = stringPreferencesKey("notification_sound_id")
 
@@ -117,6 +118,20 @@ class SettingsRepository(
         }
     }
 
+    /**
+     * A rewarded ad paid for a Pro day (spec M5.4). Started from a theme, that theme is also tried until the same
+     * end, which leaves the selection alone so the look returns to the last owned theme when the day is over.
+     */
+    suspend fun startProDay(untilMs: Long, themeId: String?) {
+        store.edit {
+            it[SettingKeys.ProTrialUntil] = untilMs
+            if (themeId != null) {
+                it[SettingKeys.ThemeTrialId] = themeId
+                it[SettingKeys.ThemeTrialUntil] = untilMs
+            }
+        }
+    }
+
     suspend fun startThemeTrial(trial: ThemeTrial) {
         store.edit {
             it[SettingKeys.ThemeTrialId] = trial.themeId
@@ -172,6 +187,7 @@ class SettingsRepository(
             debugOverrides = DebugOverrides.decode(this[SettingKeys.DebugOverrides]),
             coachSpeakShown = this[SettingKeys.CoachSpeakShown] ?: defaults.coachSpeakShown,
             themeTrial = ThemeTrial.of(this[SettingKeys.ThemeTrialId], this[SettingKeys.ThemeTrialUntil]),
+            proTrialUntil = this[SettingKeys.ProTrialUntil],
             wallpaperId = this[SettingKeys.WallpaperId],
             notificationSoundId = this[SettingKeys.NotificationSoundId],
             cachedEntitlements = Entitlements(

@@ -61,6 +61,8 @@ import `in`.vickyapp.mnemo.ui.onboarding.OnboardingScreen
 import `in`.vickyapp.mnemo.ui.paywall.PaywallScreen
 import `in`.vickyapp.mnemo.ui.paywall.PaywallViewModel
 import `in`.vickyapp.mnemo.ui.paywall.ProComingSoonSheet
+import `in`.vickyapp.mnemo.ui.paywall.ProDaySheet
+import `in`.vickyapp.mnemo.domain.ProDay
 import `in`.vickyapp.mnemo.ui.search.SearchScreen
 import `in`.vickyapp.mnemo.ui.search.SearchViewModel
 import `in`.vickyapp.mnemo.ui.settings.LicensesScreen
@@ -143,11 +145,18 @@ private fun MnemoNavigation(root: RootViewModel) {
     val updateReady = stringResource(R.string.update_ready)
     val restart = stringResource(R.string.update_restart)
 
-    // A locked item's "Unlock with Pro" opens the paywall when Remote Config has it on, else the "coming soon" sheet (spec M5.3).
+    // A locked item's "Unlock with Pro" opens the paywall when Remote Config has it on, else the Pro day sheet when a
+    // rewarded ad could pay for one, else the "coming soon" sheet (spec §4.9, M5.3, M5.4).
     val config by container.config.collectAsStateWithLifecycle()
+    val adsWouldShow by container.ads.shouldShowAds.collectAsStateWithLifecycle()
     var comingSoon by remember { mutableStateOf(false) }
+    var proDaySheet by remember { mutableStateOf(false) }
     val unlock: () -> Unit = {
-        if (config.paywallEnabled) navController.navigate(Route.Paywall) { launchSingleTop = true } else comingSoon = true
+        when {
+            config.paywallEnabled -> navController.navigate(Route.Paywall) { launchSingleTop = true }
+            ProDay.canOffer(adsWouldShow) -> proDaySheet = true
+            else -> comingSoon = true
+        }
     }
 
     val backStack by navController.currentBackStackEntryAsState()
@@ -318,4 +327,5 @@ private fun MnemoNavigation(root: RootViewModel) {
     }
 
     if (comingSoon) ProComingSoonSheet(onDismiss = { comingSoon = false })
+    if (proDaySheet) ProDaySheet(onDismiss = { proDaySheet = false })
 }

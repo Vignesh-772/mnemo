@@ -4,15 +4,32 @@ import XCTest
 final class AdsConfigurationTests: XCTestCase {
     private var info: [String: Any] { Bundle(for: ThemeStore.self).infoDictionary ?? [:] }
 
-    func testTheAdUnitsAreGooglesSampleIdsUntilTheAdMobAppExists() {
-        XCTAssertEqual(AdsConfig.applicationID, "ca-app-pub-3940256099942544~1458002511", "iOS sample app id (spec M5.6)")
-        XCTAssertEqual(AdsConfig.nativeUnitID, "ca-app-pub-3940256099942544/3986624511", "iOS sample native ad unit")
-        XCTAssertEqual(AdsConfig.rewardedUnitID, "ca-app-pub-3940256099942544/1712485313", "iOS sample rewarded ad unit")
+    #if DEBUG
+    func testDebugBuildsUseGooglesSampleIdsSoNoRealAdIsEverTapped() {
+        XCTAssertEqual(AdsConfig.current, AdsConfig.test, "Debug builds must request test ads only (invalid traffic)")
+        XCTAssertEqual(AdsConfig.test.applicationID, "ca-app-pub-3940256099942544~1458002511", "iOS sample app id (spec M5.6)")
+        XCTAssertEqual(AdsConfig.test.nativeUnitID, "ca-app-pub-3940256099942544/3986624511", "iOS sample native ad unit")
+        XCTAssertEqual(AdsConfig.test.rewardedUnitID, "ca-app-pub-3940256099942544/1712485313", "iOS sample rewarded ad unit")
+    }
+    #endif
+
+    func testReleaseIdsAreMnemosOwnAdMobAppAndBelongToOneAccount() {
+        let publisher = AdsConfig.release.applicationID.components(separatedBy: "~").first
+        XCTAssertEqual(publisher, "ca-app-pub-9895139429144805", "release builds use the owner's AdMob account")
+        XCTAssertEqual(AdsConfig.release.nativeUnitID.components(separatedBy: "/").first, publisher, "native unit in the same account")
+        XCTAssertEqual(AdsConfig.release.rewardedUnitID.components(separatedBy: "/").first, publisher, "rewarded unit in the same account")
     }
 
     func testInfoPlistCarriesTheSameApplicationIdTheConfigHolds() {
         XCTAssertEqual(info["GADApplicationIdentifier"] as? String, AdsConfig.applicationID,
-                       "project.yml's ADMOB_APP_ID and AdsConfig.applicationID must be changed together")
+                       "project.yml's ADMOB_APP_ID and AdsConfig must be changed together, per configuration")
+    }
+
+    func testProjectYmlGivesReleaseTheReleaseApplicationId() throws {
+        // The Info.plist check above only sees the Debug value the tests run with.
+        let yml = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("project.yml"), encoding: .utf8)
+        XCTAssertTrue(yml.contains("ADMOB_APP_ID: \(AdsConfig.release.applicationID)"), "project.yml Release ADMOB_APP_ID matches AdsConfig.release")
     }
 
     func testInfoPlistListsGooglesSKAdNetworkIdentifiers() {

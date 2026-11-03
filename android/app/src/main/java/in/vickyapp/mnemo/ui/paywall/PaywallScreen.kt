@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.ui.components.rememberWeekdayTimeFormatter
 import `in`.vickyapp.mnemo.domain.ProductIds
 import `in`.vickyapp.mnemo.platform.AppLinks
 import `in`.vickyapp.mnemo.platform.billing.ProductsState
@@ -139,6 +140,14 @@ fun PaywallScreen(viewModel: PaywallViewModel, onClose: () -> Unit) {
                 onManage = { context.openUrl(AppLinks.MANAGE_SUBSCRIPTION_URL) },
             )
 
+            if (state.canEarnProDay) {
+                OutlinedButton(
+                    onClick = { activity?.let(viewModel::earnProDay) },
+                    enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) { Text(stringResource(R.string.pro_day_cta), textAlign = TextAlign.Center) }
+            }
+
             state.message?.let {
                 Text(
                     stringResource(it),
@@ -168,8 +177,17 @@ fun PaywallScreen(viewModel: PaywallViewModel, onClose: () -> Unit) {
 private fun PurchaseSection(state: PaywallState, onSubscribe: () -> Unit, onRetry: () -> Unit, onManage: () -> Unit) {
     val offer = (state.products as? ProductsState.Ready)?.products?.get(ProductIds.PRO_MONTHLY)?.offer
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.proDayUntil?.let { until ->
+            val formatTime = rememberWeekdayTimeFormatter()
+            Text(
+                stringResource(R.string.pro_day_until, formatTime(until)),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         when {
-            state.isPro -> {
+            // A Pro day is not a subscription: it can still be turned into one, and there is nothing to manage.
+            state.isPro && state.proDayUntil == null -> {
                 Text(
                     stringResource(R.string.paywall_you_are_pro),
                     style = MaterialTheme.typography.titleMedium,

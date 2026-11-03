@@ -64,12 +64,16 @@ android {
 
     buildTypes {
         debug {
+            // Google's sample AdMob app: a development build must never request real ads (AdsConfig.TEST).
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
             if (sideBySide) {
                 applicationIdSuffix = ".dev"
                 resValue("string", "app_name", "Mnemo Dev")
             }
         }
         release {
+            // Mnemo (Android) in AdMob; AdsConfig.RELEASE holds the same id and its ad units.
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-9895139429144805~3202001458"
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
