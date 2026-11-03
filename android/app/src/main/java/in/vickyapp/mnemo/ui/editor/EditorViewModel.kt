@@ -18,12 +18,14 @@ import `in`.vickyapp.mnemo.domain.VoiceLimits
 import `in`.vickyapp.mnemo.ui.nav.Route
 import `in`.vickyapp.mnemo.voice.SupportedLocales
 import `in`.vickyapp.mnemo.voice.VoiceRecorder
+import `in`.vickyapp.mnemo.voice.whisper.WhisperModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -47,6 +49,9 @@ data class EditorState(
     val voiceLocales: List<String> = emptyList(),
 )
 
+/** A clip of the open entry waiting for Whisper: [percent] while it runs, or [needsModel] while the model is missing. */
+data class TranscriptionStatus(val percent: Int?, val needsModel: Boolean)
+
 class EditorViewModel(private val container: AppContainer, private val route: Route.Editor) : ViewModel() {
     private val entries = container.entries
 
@@ -64,7 +69,30 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
     val messages = messageChannel.receiveAsFlow()
 
     val voice get() = container.voice.state
-    val canKeepAudio get() = container.voice.canKeepAudio
+
+    /** Below API 33 a kept recording is written down after Stop by Whisper (spec §4.4, §12). */
+    val transcribesAfterStop get() = container.voice.transcribesAfterStop
+    val whisperModel get() = container.whisperModel.state
+
+    fun downloadModel() = container.whisperModel.download()
+
+    /** A clip of this draft still waiting for its text: how far along it is, or why it waits. */
+    val transcription: StateFlow<TranscriptionStatus?> = combine(
+        _state.map { s -> s.draft.audio.map { it.id }.toSet() },
+        container.transcriber.pending,
+        container.transcriber.progress,
+        container.whisperModel.state,
+    ) { clipIds, pending, progress, model ->
+        val waiting = clipIds intersect pending
+        when {
+            waiting.isEmpty() -> null
+            model != WhisperModel.State.Ready -> TranscriptionStatus(percent = null, needsModel = true)
+            else -> TranscriptionStatus(percent = progress?.takeIf { it.first in waiting }?.second, needsModel = false)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Clips whose text comes to this editor rather than straight into the database. */
+    private val claimed = mutableSetOf<String>()
 
     /** How long one recording may run: 3 minutes, or 30 with Pro (spec M5.2). */
     val voiceLimitMs: StateFlow<Long> = container.entitlements.entitlements
@@ -89,6 +117,9 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
                     source = if (route.speak) EntrySource.Voice else EntrySource.Typed,
                 )
             }
+            // An entry reopened while one of its clips is still being written down takes the text here, so a
+            // later save of this draft cannot overwrite it.
+            base.audio.filter { it.id in container.transcriber.pending.value }.forEach { claim(it.id) }
             _state.update {
                 it.copy(
                     loaded = true,
@@ -157,7 +188,7 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
                 val result = container.voice.record(
                     VoiceRecorder.Config(
                         localeTag = _state.value.voiceLocale.ifBlank { settings.voiceLocale },
-                        keepAudio = keepAudio && container.voice.canKeepAudio,
+                        keepAudio = keepAudio,
                         maxDurationMs = recordingLimitMs,
                         placeholder = placeholder,
                     ),
@@ -198,6 +229,10 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
                 sessionClips[it.id] = it
                 draft = draft.copy(audio = draft.audio + it)
             }
+            if (result.transcribeLater && result.clip != null) {
+                container.transcriber.enqueue(result.clip, s.voiceLocale.ifBlank { container.settingsState.value?.voiceLocale.orEmpty() })
+                claim(result.clip.id)
+            }
             if (s.isNew && startedEmpty && (result.clip != null || result.transcript.isNotBlank())) {
                 draft = draft.copy(source = EntrySource.Voice)
             }
@@ -208,7 +243,20 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
         }
     }
 
+    /** Spec §4.4: the text of a clip written down after Stop joins the body as a new paragraph. */
+    private fun claim(clipId: String) {
+        claimed += clipId
+        container.transcriber.claim(clipId) { text -> edit { it.copy(body = Paragraphs.append(it.body, text)) } }
+    }
+
+    private fun releaseClaims() {
+        claimed.forEach(container.transcriber::release)
+        claimed.clear()
+    }
+
     fun removeClip(clip: AudioClip) {
+        container.transcriber.cancel(clip.id)
+        claimed -= clip.id
         edit { it.copy(audio = it.audio.filter { c -> c.id != clip.id }) }
         // A clip recorded in this very session was never saved, so nothing else will clean it up.
         if (sessionClips.remove(clip.id) != null) container.audioStore.delete(clip.fileName)
@@ -221,8 +269,11 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
      * that was emptied out is left as it was rather than deleted by a stray back press.
      */
     suspend fun saveOrDiscard(): Entry? {
+        // From here on, text still to come goes into the saved entry, not into a draft nobody will save again.
+        releaseClaims()
         val s = _state.value
         if (s.draft.isEmpty) {
+            sessionClips.keys.forEach(container.transcriber::cancel)
             discardSessionAudio()
             return null
         }
@@ -237,6 +288,8 @@ class EditorViewModel(private val container: AppContainer, private val route: Ro
     }
 
     override fun onCleared() {
+        releaseClaims()
+        sessionClips.keys.forEach(container.transcriber::cancel)
         // The screen was left without saving (for example the process is going away): do not orphan audio files.
         discardSessionAudio()
     }

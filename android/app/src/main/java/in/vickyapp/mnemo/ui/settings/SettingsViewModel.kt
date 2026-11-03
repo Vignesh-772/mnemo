@@ -32,6 +32,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val isPro: StateFlow<Boolean> = container.entitlements.entitlements.map { it.isPro }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /** Below API 33 a kept recording is written down by Whisper after Stop (spec §4.4, §12). */
+    val transcribesAfterStop: Boolean get() = container.voice.transcribesAfterStop
+    val whisperModel = container.whisperModel.state
+
+    fun downloadWhisperModel() = container.whisperModel.download()
+
+    fun deleteWhisperModel() = container.whisperModel.delete()
+
     /** The end of a running Pro day, for "Pro until …" (spec M5.4). */
     val proDayUntil: StateFlow<Long?> = container.entitlements.entitlements.map { it.proDayUntil }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

@@ -53,6 +53,8 @@ import `in`.vickyapp.mnemo.reminders.ReminderScheduler
 import `in`.vickyapp.mnemo.ui.theme.MnemoFonts
 import `in`.vickyapp.mnemo.domain.ThemeCatalog
 import `in`.vickyapp.mnemo.voice.VoiceRecorder
+import `in`.vickyapp.mnemo.voice.whisper.ClipTranscriber
+import `in`.vickyapp.mnemo.voice.whisper.WhisperModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -244,7 +246,15 @@ class AppContainer(private val app: Application) {
         )
     }
     val location = LocationService(app)
-    val voice = VoiceRecorder(app, audioStore, clock)
+    val voice = VoiceRecorder(app, audioStore, clock) {
+        BuildConfig.DEBUG && settingsState.value?.debugOverrides?.legacyVoicePath == true
+    }
+
+    // ---- Spec §12: kept clips written down on the phone below API 33 ----
+    val whisperModel: WhisperModel by lazy { WhisperModel(app, applicationScope) }
+    val transcriber: ClipTranscriber by lazy {
+        ClipTranscriber(app, audioStore, whisperModel, saveToEntry = entries::appendTranscript, scope = applicationScope)
+    }
     val appLock = AppLockController { SystemClock.elapsedRealtime() }
     val updater = InAppUpdater(app)
     val crashMarker = CrashMarker(File(app.filesDir, "last_run_crashed"))
@@ -255,6 +265,8 @@ class AppContainer(private val app: Application) {
         notifier.removeLegacyChannels()
         Sharing.sweepExports(app)
         sweepScratchRecordings()
+        // Clips still waiting for their text when the process last ended are picked up again.
+        applicationScope.launch { transcriber }
 
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             object : DefaultLifecycleObserver {

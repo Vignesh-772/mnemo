@@ -1,5 +1,10 @@
 package `in`.vickyapp.mnemo.ui.settings
 
+import `in`.vickyapp.mnemo.domain.Uuid7
+import `in`.vickyapp.mnemo.domain.EntrySource
+import `in`.vickyapp.mnemo.domain.EntryDraft
+import `in`.vickyapp.mnemo.domain.AudioClip
+import `in`.vickyapp.mnemo.domain.ProDay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -210,7 +215,8 @@ private fun ProOverrides(container: AppContainer, settings: AppSettings) {
         Text(
             "Effective: pro=${entitlements.isPro}, owned=${entitlements.ownedProducts.sorted().ifEmpty { listOf("none") }.joinToString()}. " +
                 "Ads: show=$showAds, consent=$consentDone, native loaded=${nativeAds.size}, rewarded ready=$rewardedReady. " +
-                "Theme trial: ${settings.themeTrial?.let { "${it.themeId} until ${it.untilMs}" } ?: "none"}.",
+                "Theme trial: ${settings.themeTrial?.let { "${it.themeId} until ${it.untilMs}" } ?: "none"}. " +
+                "Pro day until: ${entitlements.proDayUntil ?: "none"}.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -225,6 +231,16 @@ private fun ProOverrides(container: AppContainer, settings: AppSettings) {
             onClick = { scope.launch { container.settings.clearThemeTrial() } },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("End the 24 h theme trial") }
+        OutlinedButton(
+            onClick = { scope.launch { container.settings.startProDay(ProDay.endFrom(container.clock.millis()), null) } },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Start a Pro day without an ad") }
+        OutlinedButton(
+            onClick = { scope.launch { container.settings.set(SettingKeys.ProTrialUntil, null) } },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("End the Pro day") }
+        // Spec §12: the below-API-33 voice path (record, then Whisper) on a newer phone or the emulator.
+        DebugSwitch("Use the Android 12 voice path", current.legacyVoicePath) { save(current.copy(legacyVoicePath = it)) }
     }
 }
 
@@ -285,6 +301,7 @@ private fun DebugActions(container: AppContainer, settings: AppSettings) {
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Fire On this day now") }
+        WhisperDebug(container, settings) { status = it }
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 
@@ -404,4 +421,54 @@ private fun referencePbkdf2(password: ByteArray, salt: ByteArray, iterations: In
         for (i in t.indices) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
     }
     return t
+}
+
+/**
+ * Spec §12 on the emulator: `adb push clip.m4a /sdcard/Android/data/in.vickyapp.mnemo/files/whisper-test.m4a`, then
+ * this makes a voice entry from it and queues it, so the model download, Whisper and the delivery into a saved
+ * entry all run as they would after a real recording.
+ */
+@Composable
+private fun WhisperDebug(container: AppContainer, settings: AppSettings, onStatus: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val model by container.whisperModel.state.collectAsState()
+    val pending by container.transcriber.pending.collectAsState()
+    val progress by container.transcriber.progress.collectAsState()
+    Text(
+        "Whisper: model=$model, supported=${container.transcriber.supported}, pending=${pending.size}, " +
+            "progress=${progress?.second ?: "-"}, voice path=${if (container.voice.transcribesAfterStop) "record then Whisper" else "tee"}.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    OutlinedButton(onClick = { container.whisperModel.download() }, modifier = Modifier.fillMaxWidth()) { Text("Whisper: download the model") }
+    OutlinedButton(
+        onClick = {
+            scope.launch(Dispatchers.IO) {
+                val source = File(context.getExternalFilesDir(null), "whisper-test.m4a")
+                if (!source.isFile) {
+                    onStatus("Push a clip to ${source.path} first.")
+                    return@launch
+                }
+                val scratch = File(context.cacheDir, "whisper-test-${System.nanoTime()}.m4a")
+                source.copyTo(scratch, overwrite = true)
+                // Not `use`: MediaMetadataRetriever is only AutoCloseable from API 29.
+                val retriever = android.media.MediaMetadataRetriever()
+                val durationMs = runCatching {
+                    retriever.setDataSource(scratch.path)
+                    retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()
+                }.getOrNull() ?: 0L
+                retriever.release()
+                val clipId = Uuid7.generate()
+                container.audioStore.adopt(scratch, clipId)
+                val clip = AudioClip(clipId, container.audioStore.fileNameFor(clipId), durationMs, container.clock.millis())
+                container.entries.save(
+                    EntryDraft(entryDate = java.time.LocalDate.now(container.clock), audio = listOf(clip), source = EntrySource.Voice),
+                )
+                container.transcriber.enqueue(clip, settings.voiceLocale)
+                onStatus("Queued a ${durationMs / 1000} s voice entry for Whisper (${settings.voiceLocale}).")
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Whisper: voice entry from whisper-test.m4a") }
 }

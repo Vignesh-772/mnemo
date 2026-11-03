@@ -21,6 +21,12 @@
     <string name="settings_voice">Voice</string>
     <string name="settings_keep_audio">Keep recordings by default</string>
     <string name="settings_keep_audio_hint">Save the audio along with the words</string>
+    <string name="settings_whisper">Speech model</string>
+    <string name="settings_whisper_missing">Writes down kept recordings on this phone · %1$s MB download</string>
+    <string name="settings_whisper_ready">Downloaded · tap to remove</string>
+    <string name="settings_whisper_remove_title">Remove the speech model?</string>
+    <string name="settings_whisper_remove_body">Recordings you keep will wait for their text until you download it again.</string>
+    <string name="settings_whisper_remove">Remove</string>
     <string name="settings_voice_language">Voice language</string>
 
     <string name="settings_privacy">Privacy &amp; security</string>

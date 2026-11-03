@@ -134,12 +134,19 @@ empty one.
     → default recognizer offline → default recognizer online → give up.
     "No match" and "speech timeout" only end a session; it restarts. A missing
     pack (errors 12/13) sends that locale straight online for 7 days.
-  - Below API 33: plain `SpeechRecognizer` dictation. The keep toggle is
-    disabled, with the caption "Saving the recording while transcribing needs
-    Android 13 or newer". Running our own `AudioRecord` alongside does not work:
-    the phone gives the microphone to the app on screen and the speech service
-    hears silence. Google's service never calls `onBufferReceived` either.
-  - **Beeps (below API 33):** Google's service beeps whenever it starts or stops
+  - **Below API 33** the recognizer can only hear the live microphone, and our
+    own `AudioRecord` next to it makes the speech service hear silence (the phone
+    gives the microphone to the app on screen). Google's service never calls
+    `onBufferReceived` either. So the keep toggle chooses between two modes:
+    - **Keep recording on** (the default): Mnemo records with its own
+      `AudioRecord` into the AAC file, with no live text and no beeps. The sheet
+      says "Text appears after you stop". After Stop the clip is attached, and
+      it is transcribed on the phone by Whisper (§12). The text is appended to
+      the body as a new paragraph once it is ready: into the open editor, or
+      into the saved entry if the editor has closed by then.
+    - **Keep recording off:** plain `SpeechRecognizer` dictation, with live text
+      and no audio.
+  - **Beeps (below API 33, dictation):** Google's service beeps whenever it starts or stops
     listening, which in dictation is at every pause, and it ignores the
     silence-length extras. Mnemo mutes `STREAM_NOTIFICATION` for the take, unless
     the user had muted it. It unmutes 1 s after the take ends, as soon as the
@@ -151,6 +158,12 @@ empty one.
   - `SFSpeechAudioBufferRecognitionRequest`, with `shouldReportPartialResults`,
     and `requiresOnDeviceRecognition` set when the recognizer supports it;
   - an `AVAudioFile` (AAC `.m4a`) when keeping the audio.
+  - **Pauses:** since iOS 17 a recognition task can finish an utterance at a
+    pause without reporting `isFinal`; its next result then holds only the new
+    words. A finished utterance is committed when a result carries
+    `speechRecognitionMetadata`, or when a result plainly starts a new utterance
+    (it is shorter than the last one and shares none of its opening words), so
+    what was said before a pause is never replaced.
 - **Language:** `voice_locale`. Settings offers the recognizer's supported
   locales and must include en-IN, en-US, ta-IN and hi-IN when available.
 - **Nothing is ever lost.** If transcription fails or is unavailable, keep the
@@ -208,12 +221,18 @@ empty one.
 - The CTA is disabled and reads "Start 7-day free trial · coming soon".
 - Pro-locked controls open this paywall when `paywall_enabled` is true.
   Otherwise they show a small "Pro is coming soon" sheet.
-- **No Pro surface while Pro isn't on sale.** With `paywall_enabled` off and
-  nothing bought, the app hides every Pro surface: the Mnemo Pro row, the Pro and
+- **No Pro surface while Pro can't be had.** Pro can be had when
+  `paywall_enabled` is on, or when a Pro day can be earned (ads are on, see
+  `spec-pro-backup.md` M5.4). Otherwise, with nothing bought and no Pro day
+  running, the app hides every Pro surface: the Mnemo Pro row, the Pro and
   Exclusive theme sections (the Theme Store is then titled "Themes"), Pro fonts
   and sounds, and the Wallpaper row. App Review rejects "coming soon"
-  placeholders (guideline 2.1). Done on iOS; Android still shows the
-  "coming soon" sheet.
+  placeholders (guideline 2.1). On iOS, while the paywall is off, exclusive
+  themes show an "Exclusive" badge with no Buy button or price. Done on iOS;
+  Android still shows the "coming soon" sheet.
+- **With the paywall off and a Pro day available,** a Pro-locked control opens
+  the Pro day sheet instead of "coming soon": "Try Mnemo Pro", "Watch a short
+  ad to unlock every Pro feature for 24 hours.", **Watch ad** and Not now.
 
 **4.10 Updates.**
 - **Forced update:** a full-screen, non-dismissible screen.
@@ -473,10 +492,30 @@ Take a fallback after two failed attempts, and log it in `STATUS.md`.
   encryption, and note it.
 - **The `EXTRA_AUDIO_SOURCE` tee fails:** offer dictation only on every API
   level, plus a "record only" mode that keeps the audio but has no transcript.
-- **Saved-audio transcription below API 33** (planned, after 29 Oct): the
-  platform recognizer only hears the live microphone there. Bundle an on-device
-  Whisper engine (whisper.cpp, MIT) with a one-time model download, and
-  transcribe each kept clip after Stop. That lets Android ≤ 12 keep audio and
-  text without the beeps. iOS (`SFSpeechURLRecognitionRequest`) and Android 13+
-  (`EXTRA_AUDIO_SOURCE` fed from the file) use the system recognizer.
+- **Saved-audio transcription below API 33:** the platform recognizer only
+  hears the live microphone there, so a kept clip is transcribed on the phone by
+  whisper.cpp (MIT, built from source with the NDK, CPU only).
+  - **Model:** the multilingual `ggml-base-q5_1.bin` (59.7 MB), downloaded once
+    from Hugging Face at a pinned revision and checked against its SHA-256
+    before use. The request carries no diary content. The voice sheet and
+    Settings → Voice offer the download; it is never started without a tap.
+  - **Language:** the language part of `voice_locale` (`en-IN` → `en`).
+  - **Queue:** a clip waiting for text is remembered (clip id and language) and
+    survives the process; it waits for the model, then runs one clip at a time
+    on a background thread. A clip whose entry was deleted or discarded is
+    dropped.
+  - **Delivery:** the open editor that holds the clip takes the text into its
+    body; otherwise it is appended to the saved entry that holds the clip. Empty
+    text adds nothing.
+  - **Silence:** Whisper invents words on silence ("you"). A chunk with no
+    100 ms window above about −45 dBFS is skipped, and segments Whisper rates
+    over 0.6 likely non-speech are dropped.
+  - **Long clips** are transcribed in chunks of up to two minutes, each cut in
+    the quietest 100 ms of the 5 s before the mark.
+  - **Build:** whisper.cpp v1.9.5, vendored and trimmed in
+    `android/app/src/main/cpp/whisper.cpp` (see its `MNEMO.md`), built for
+    arm64-v8a and armeabi-v7a at baseline ARM (no fp16 or dot product, which
+    Android 11 phones may lack), 16 KB aligned.
+  - **Debug:** "Use the Android 12 voice path" forces this mode on newer
+    phones, so it can be tested on the emulator.
 - **`UICalendarView` fails:** use a SwiftUI month grid.

@@ -1,5 +1,6 @@
 package `in`.vickyapp.mnemo.data
 
+import `in`.vickyapp.mnemo.domain.Paragraphs
 import `in`.vickyapp.mnemo.data.audio.AudioStore
 import `in`.vickyapp.mnemo.data.db.EntryDao
 import `in`.vickyapp.mnemo.data.db.EntryWithClips
@@ -85,6 +86,18 @@ class EntryRepository(
         previous?.audio?.filter { it.id !in kept }?.forEach { audio.delete(it.fileName) }
         onChanged()
         return entry
+    }
+
+    /**
+     * Spec §4.4: text written down from a kept clip after its entry was saved goes in as a new paragraph. False
+     * when no entry holds the clip any more.
+     */
+    suspend fun appendTranscript(clipId: String, text: String): Boolean {
+        val entryId = dao.entryIdForClip(clipId) ?: return false
+        val entry = get(entryId) ?: return false
+        val draft = EntryDraft.from(entry)
+        save(draft.copy(body = Paragraphs.append(draft.body, text)))
+        return true
     }
 
     suspend fun insertAll(entries: List<Entry>) {

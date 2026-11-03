@@ -72,6 +72,9 @@ abstract class EntryDao {
     )
     abstract fun search(match: String?, mood: Int?, hasAudio: Boolean, starredOnly: Boolean): Flow<List<EntryWithClips>>
 
+    @Query("SELECT entryId FROM audio_clips WHERE id = :clipId")
+    abstract suspend fun entryIdForClip(clipId: String): String?
+
     @Query("SELECT seq FROM entries WHERE id = :id")
     abstract suspend fun seqOf(id: String): Long?
 

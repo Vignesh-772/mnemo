@@ -68,6 +68,7 @@ import `in`.vickyapp.mnemo.R
 import `in`.vickyapp.mnemo.domain.VoiceLimits
 import `in`.vickyapp.mnemo.ui.components.formatDuration
 import `in`.vickyapp.mnemo.voice.VoiceRecorder
+import `in`.vickyapp.mnemo.voice.whisper.WhisperModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.abs
 import kotlin.math.max
@@ -80,7 +81,10 @@ import kotlin.math.max
 @Composable
 fun VoiceSheet(
     voiceState: StateFlow<VoiceRecorder.State>,
-    canKeepAudio: Boolean,
+    /** Below API 33 a kept recording is written down after Stop, not live (spec §4.4). */
+    transcribesAfterStop: Boolean,
+    whisperModel: StateFlow<WhisperModel.State>,
+    onDownloadModel: () -> Unit,
     keepAudioInitially: Boolean,
     busy: Boolean,
     limitMs: Long,
@@ -93,7 +97,9 @@ fun VoiceSheet(
     onDismiss: () -> Unit,
 ) {
     val state by voiceState.collectAsState()
-    var keepAudio by rememberSaveable { mutableStateOf(keepAudioInitially && canKeepAudio) }
+    val model by whisperModel.collectAsState()
+    var keepAudio by rememberSaveable { mutableStateOf(keepAudioInitially) }
+    val textLater = transcribesAfterStop && keepAudio
     val placeholder = stringResource(R.string.voice_note)
     val recording = state.phase == VoiceRecorder.Phase.Recording
     val finishing = state.phase == VoiceRecorder.Phase.Finishing || (busy && !recording)
@@ -187,6 +193,7 @@ fun VoiceSheet(
                 Text(
                     text = when {
                         state.transcript.isNotBlank() -> state.transcript
+                        recording && textLater -> stringResource(R.string.voice_recording_later)
                         recording -> stringResource(R.string.voice_listening)
                         else -> stringResource(R.string.voice_idle_hint)
                     },
@@ -211,20 +218,21 @@ fun VoiceSheet(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.voice_keep), style = MaterialTheme.typography.bodyLarge)
-                    if (!canKeepAudio) {
+                    if (transcribesAfterStop) {
                         Text(
-                            stringResource(R.string.voice_keep_needs_13),
+                            stringResource(if (keepAudio) R.string.voice_keep_after_stop else R.string.voice_keep_off_live),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Switch(
-                    checked = keepAudio && canKeepAudio,
+                    checked = keepAudio,
                     onCheckedChange = { keepAudio = it },
-                    enabled = canKeepAudio && !recording && !finishing,
+                    enabled = !recording && !finishing,
                 )
             }
+            if (textLater) WhisperModelPrompt(model, onDownloadModel)
         }
     }
 }

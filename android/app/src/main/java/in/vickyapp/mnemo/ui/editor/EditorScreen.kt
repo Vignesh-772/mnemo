@@ -1,5 +1,7 @@
 package `in`.vickyapp.mnemo.ui.editor
 
+import `in`.vickyapp.mnemo.voice.whisper.WhisperModel
+import androidx.compose.material3.LinearProgressIndicator
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -102,6 +104,8 @@ fun EditorScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val voiceLimitMs by viewModel.voiceLimitMs.collectAsStateWithLifecycle()
+    val transcription by viewModel.transcription.collectAsStateWithLifecycle()
+    val whisperModel by viewModel.whisperModel.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var datePickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -177,6 +181,9 @@ fun EditorScreen(
                         modifier = Modifier.heightIn(min = 220.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
+                    transcription?.let { status ->
+                        TranscriptionRow(status, whisperModel, onDownload = viewModel::downloadModel)
+                    }
                 }
 
                 Column(Modifier.wallpaperPanel(MaterialTheme.shapes.medium, padding = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -224,7 +231,9 @@ fun EditorScreen(
         val context = LocalContext.current
         VoiceSheet(
             voiceState = viewModel.voice,
-            canKeepAudio = viewModel.canKeepAudio,
+            transcribesAfterStop = viewModel.transcribesAfterStop,
+            whisperModel = viewModel.whisperModel,
+            onDownloadModel = viewModel::downloadModel,
             keepAudioInitially = state.keepAudioDefault,
             busy = state.voiceBusy,
             limitMs = voiceLimitMs,
@@ -459,4 +468,27 @@ private fun PlainField(
             }
         },
     )
+}
+
+/** A kept clip of this entry is still being written down on the phone (spec §4.4, below API 33). */
+@Composable
+private fun TranscriptionRow(status: TranscriptionStatus, model: WhisperModel.State, onDownload: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            when {
+                status.needsModel -> stringResource(R.string.editor_transcribing_needs_model)
+                status.percent != null -> stringResource(R.string.editor_transcribing, status.percent)
+                else -> stringResource(R.string.editor_transcribing_queued)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (status.needsModel) {
+            WhisperModelPrompt(model, onDownload)
+        } else {
+            val percent = status.percent
+            if (percent != null) LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+            else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
 }

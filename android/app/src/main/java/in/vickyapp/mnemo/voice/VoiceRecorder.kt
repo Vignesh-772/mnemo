@@ -42,8 +42,10 @@ import kotlin.math.sqrt
  *
  *  - **Tee** (API 33+ with a recognizer): `AudioRecord` PCM goes to an AAC file and, through a pipe, to
  *    the recognizer.
- *  - **Dictation** (below API 33): the recognizer opens the microphone itself; there is no audio to keep.
- *    If the recognizer gives up, the rest of the take is recorded instead.
+ *  - **Record, then Whisper** (below API 33, keeping the audio): only our own capture runs, with no live text and
+ *    no beeps; the clip is written down on the phone after Stop ([Result.transcribeLater], spec §12).
+ *  - **Dictation** (below API 33, not keeping the audio): the recognizer opens the microphone itself; there is no
+ *    audio to keep. If the recognizer gives up, the rest of the take is recorded instead.
  *  - **Record only** (no recognizer on the device, or the tee fell over): the audio is kept, there is no transcript.
  *
  * The AAC file is always written while the capture runs, even when "Keep recording" is off. That is
@@ -54,6 +56,8 @@ class VoiceRecorder(
     private val context: Context,
     private val audioStore: AudioStore,
     private val clock: Clock,
+    /** Debug menu: take the below-API-33 path on a newer phone, so it can be tried on the emulator. */
+    private val forceLegacyPath: () -> Boolean = { false },
 ) {
     enum class Phase { Idle, Recording, Finishing }
 
@@ -81,6 +85,8 @@ class VoiceRecorder(
         val transcript: String,
         val clip: AudioClip?,
         val notices: Set<Notice>,
+        /** The clip has no text yet: queue it for Whisper, and its text follows into the body (spec §4.4). */
+        val transcribeLater: Boolean = false,
     )
 
     private val _state = MutableStateFlow(State())
@@ -95,11 +101,14 @@ class VoiceRecorder(
     private val beepMute = BeepMute(context)
 
     /**
-     * Below API 33 the recognizer owns the microphone, so there is nothing to save (spec §4.4). Running our
-     * own capture next to it does not help: the phone gives the microphone to the app on screen and the
-     * speech service hears silence (seen on Android 11).
+     * API 33+ can feed one capture to both the file and the recognizer. Below that the recognizer only hears the
+     * live microphone, and our own capture next to it makes the speech service hear silence (seen on Android 11),
+     * so keeping the audio means recording first and transcribing afterwards (spec §4.4).
      */
-    val canKeepAudio: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    private val teeSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !forceLegacyPath()
+
+    /** With "Keep recording" on, the text only arrives after Stop; the sheet says so. */
+    val transcribesAfterStop: Boolean get() = !teeSupported
 
     fun requestStop() {
         stopSignal.complete(Unit)
@@ -139,12 +148,15 @@ class VoiceRecorder(
         }
 
         try {
-            val recognitionAvailable = SpeechRecognizer.isRecognitionAvailable(context)
-            if (!recognitionAvailable) notices += Notice.TranscriptionUnavailable
-            trace("record api=${Build.VERSION.SDK_INT} recognizer=$recognitionAvailable keep=${config.keepAudio}")
+            val tee = teeSupported
+            // Below API 33, keeping the audio leaves the recognizer out entirely: Whisper writes it down after Stop.
+            val recordThenTranscribe = !tee && config.keepAudio
+            val recognitionAvailable = !recordThenTranscribe && SpeechRecognizer.isRecognitionAvailable(context)
+            if (!recognitionAvailable && !recordThenTranscribe) notices += Notice.TranscriptionUnavailable
+            trace("record api=${Build.VERSION.SDK_INT} tee=$tee recognizer=$recognitionAvailable keep=${config.keepAudio} later=$recordThenTranscribe")
 
-            // Tee and record-only both need our own AudioRecord; dictation does not.
-            val wantsCapture = canKeepAudio || !recognitionAvailable
+            // Tee, record-then-transcribe and record-only all need our own AudioRecord; dictation does not.
+            val wantsCapture = tee || !recognitionAvailable
             val record = if (wantsCapture) createAudioRecord() else null
             if (wantsCapture && record == null) {
                 trace("AudioRecord unavailable")
@@ -233,12 +245,13 @@ class VoiceRecorder(
                 "finished capture=${finalCapture != null} durationMs=$durationMs captureFailed=$captureFailed " +
                     "(${finalCapture?.failure?.javaClass?.simpleName}) speechFailedWith=${session?.failedWith} textChars=${text.length}",
             )
-            val transcriptionFailed = session == null || session.failedWith != null
+            val transcriptionFailed = !recordThenTranscribe && (session == null || session.failedWith != null)
             if (session != null && session.failedWith != null) notices += Notice.TranscriptionFailed
 
             val file = scratch
             val audioReady = finalCapture != null && !captureFailed && durationMs >= MIN_CLIP_MS && file != null && file.length() > 0
             val keep = audioReady && (config.keepAudio || transcriptionFailed || text.isBlank())
+            val later = recordThenTranscribe && keep
             var clip: AudioClip? = null
             if (keep) {
                 val clipId = Uuid7.generate()
@@ -248,10 +261,12 @@ class VoiceRecorder(
             }
             val body = when {
                 text.isNotBlank() -> text
+                // The text is on its way; a placeholder would only have to be taken out again.
+                later -> ""
                 clip != null -> config.placeholder
                 else -> ""
             }
-            Result(body, clip, notices)
+            Result(body, clip, notices, transcribeLater = later)
         } finally {
             withContext(NonCancellable) {
                 runCatching { speech?.destroy() }

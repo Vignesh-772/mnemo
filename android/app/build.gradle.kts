@@ -37,6 +37,8 @@ android {
     // refuses to compile against anything below API 37. targetSdk stays 36: compileSdk only
     // widens the APIs visible at compile time, it changes no runtime behaviour.
     compileSdk = 37
+    // r28 links 16 KB-aligned by default, which Play requires for native code on Android 15+ devices.
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "in.vickyapp.mnemo"
@@ -49,6 +51,21 @@ android {
         // ARM only: x86 phones are effectively gone, and the two x86 copies of
         // SQLCipher were 2.2 MB of the bundle.
         ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
+
+        externalNativeBuild {
+            cmake {
+                // whisper.cpp is slow unoptimised even in a debug build; Release keeps symbols out.
+                arguments += listOf("-DCMAKE_BUILD_TYPE=Release", "-DANDROID_STL=c++_static")
+            }
+        }
+    }
+
+    // On-device transcription below Android 13 (spec §12).
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     signingConfigs {

@@ -77,6 +77,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.vickyapp.mnemo.BuildConfig
 import `in`.vickyapp.mnemo.R
+import `in`.vickyapp.mnemo.voice.whisper.WhisperModel
 import `in`.vickyapp.mnemo.ui.components.rememberWeekdayTimeFormatter
 import `in`.vickyapp.mnemo.ui.components.mnemoTopBarColors
 import `in`.vickyapp.mnemo.data.settings.AppSettings
@@ -127,6 +128,7 @@ fun SettingsScreen(
 
     var timeDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
+    var whisperRemoveDialog by remember { mutableStateOf(false) }
     var lockTimeoutDialog by remember { mutableStateOf(false) }
 
     val notificationsBlocked = stringResource(R.string.settings_notifications_blocked)
@@ -262,15 +264,36 @@ fun SettingsScreen(
             // ---- Voice ----
             section(R.string.settings_voice)
             item {
-                val canKeep = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 SwitchRow(
                     title = stringResource(R.string.settings_keep_audio),
-                    subtitle = stringResource(if (canKeep) R.string.settings_keep_audio_hint else R.string.voice_keep_needs_13),
+                    subtitle = stringResource(if (viewModel.transcribesAfterStop) R.string.voice_keep_after_stop else R.string.settings_keep_audio_hint),
                     icon = R.drawable.ic_mic,
-                    checked = settings.keepAudioDefault && canKeep,
-                    enabled = canKeep,
+                    checked = settings.keepAudioDefault,
                     onCheckedChange = { viewModel.set(SettingKeys.KeepAudioDefault, it) },
                 )
+            }
+            if (viewModel.transcribesAfterStop) {
+                item {
+                    val model by viewModel.whisperModel.collectAsStateWithLifecycle()
+                    ClickRow(
+                        title = stringResource(R.string.settings_whisper),
+                        subtitle = when (val m = model) {
+                            WhisperModel.State.Ready -> stringResource(R.string.settings_whisper_ready)
+                            is WhisperModel.State.Downloading ->
+                                m.percent?.let { stringResource(R.string.whisper_downloading, it) } ?: stringResource(R.string.whisper_downloading_unknown)
+                            WhisperModel.State.Failed -> stringResource(R.string.whisper_failed)
+                            WhisperModel.State.Missing -> stringResource(R.string.settings_whisper_missing, WhisperModel.SIZE_LABEL_MB)
+                        },
+                        icon = R.drawable.ic_translate,
+                        onClick = {
+                            when (model) {
+                                WhisperModel.State.Ready -> whisperRemoveDialog = true
+                                is WhisperModel.State.Downloading -> Unit
+                                else -> viewModel.downloadWhisperModel()
+                            }
+                        },
+                    )
+                }
             }
             item {
                 ClickRow(
@@ -430,6 +453,21 @@ fun SettingsScreen(
             onDismiss = { timeDialog = false },
         )
     }
+    if (whisperRemoveDialog) {
+        AlertDialog(
+            onDismissRequest = { whisperRemoveDialog = false },
+            title = { Text(stringResource(R.string.settings_whisper_remove_title)) },
+            text = { Text(stringResource(R.string.settings_whisper_remove_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteWhisperModel()
+                    whisperRemoveDialog = false
+                }) { Text(stringResource(R.string.settings_whisper_remove)) }
+            },
+            dismissButton = { TextButton(onClick = { whisperRemoveDialog = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+
     if (languageDialog) {
         ChoiceDialog(
             title = stringResource(R.string.settings_voice_language),

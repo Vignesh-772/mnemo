@@ -137,6 +137,8 @@ data class DebugOverrides(
     val adsFeedInterval: Int? = null,
     val pretendPro: Boolean = false,
     val pretendOwned: List<String> = emptyList(),
+    /** Spec §12: take the below-API-33 voice path (record, then Whisper) on a newer phone. */
+    val legacyVoicePath: Boolean = false,
 ) {
     fun encode(): String = Json.encodeToString(serializer(), this)
 

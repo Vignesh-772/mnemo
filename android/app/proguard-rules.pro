@@ -25,3 +25,10 @@
 
 # Annotation that Play's review-ktx references but play-services-basement does not ship in a form R8 can see.
 -dontwarn com.google.android.gms.common.annotation.NoNullnessRewrite
+
+# Whisper (spec §12): the native side calls back into onProgress by name.
+-keep interface in.vickyapp.mnemo.voice.whisper.WhisperNative$ProgressListener { *; }
+-keepclassmembers class * implements in.vickyapp.mnemo.voice.whisper.WhisperNative$ProgressListener {
+    void onProgress(int);
+}
+-keepclasseswithmembernames class in.vickyapp.mnemo.voice.whisper.WhisperNative { native <methods>; }
