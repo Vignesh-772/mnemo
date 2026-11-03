@@ -1,6 +1,6 @@
 {
   "parameters": {
-    "min_version_android": {"defaultValue": {"value": "0"}, "valueType": "NUMBER", "description": "Forced update below this versionCode. Never above the build in store review."},
+    "min_version_android": {"defaultValue": {"value": "4"}, "valueType": "NUMBER", "description": "Forced update below this versionCode. Never above the build in store review."},
     "recommended_version_android": {"defaultValue": {"value": "0"}, "valueType": "NUMBER", "description": "Soft update prompt below this versionCode."},
     "min_build_ios": {"defaultValue": {"value": "0"}, "valueType": "NUMBER", "description": "Forced update below this CFBundleVersion. Never above the build in store review."},
     "recommended_build_ios": {"defaultValue": {"value": "0"}, "valueType": "NUMBER", "description": "Soft update prompt below this CFBundleVersion."},
@@ -9,7 +9,7 @@
     "review_min_days": {"defaultValue": {"value": "3"}, "valueType": "NUMBER", "description": "Days since install before the review prompt may show."},
     "review_cooldown_days": {"defaultValue": {"value": "60"}, "valueType": "NUMBER", "description": "Days between review prompts."},
     "paywall_enabled": {"defaultValue": {"value": "false"}, "valueType": "BOOLEAN", "description": "Shows the Pro paywall instead of 'coming soon'."},
-    "ads_enabled": {"defaultValue": {"value": "false"}, "valueType": "BOOLEAN", "description": "M5. Off until AdMob approves the app."},
+    "ads_enabled": {"defaultValue": {"value": "true"}, "valueType": "BOOLEAN", "description": "M5. Timeline native ads and the rewarded Pro day. On since 3 Nov 2026."},
     "ads_feed_interval": {"defaultValue": {"value": "8"}, "valueType": "NUMBER", "description": "M5. Timeline items between native ads."},
     "ads_grace_days": {"defaultValue": {"value": "3"}, "valueType": "NUMBER", "description": "M5. No ads in the first days after install."},
     "insights_enabled": {"defaultValue": {"value": "false"}, "valueType": "BOOLEAN", "description": "M7. Off until the mnemo server app is deployed."},
